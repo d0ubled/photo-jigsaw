@@ -52,6 +52,18 @@ export function validateSolve(raw,n){
  if(raw.placed.length!==out.placed.length||raw.placed.some((v,i)=>v!==out.placed[i]))throw Error("Saved progress does not match move history.");
  return out;
 }
+// Replay is a read-only projection of a validated, deterministic solve.
+export function replayFrame(solve,step){
+ const index=Math.max(0,Math.min(solve.moves.length,Math.trunc(Number(step)||0)));
+ const moves=solve.moves.slice(0,index),placed=moves.map(m=>m.pieceId),set=new Set(placed);
+ return {index,placed,remaining:solve.initialTray.filter(id=>!set.has(id)),last:moves.at(-1)||null,next:solve.moves[index]||null,elapsedMs:moves.at(-1)?.elapsedMs??0};
+}
+export function replayDelay(solve,step,speed=1){
+ const frame=replayFrame(solve,step);if(!frame.next)return 0;
+ const gap=frame.next.elapsedMs-frame.elapsedMs;
+ // Keep the order, compress long inactive periods, and avoid imperceptible moves.
+ return Math.round(Math.max(160,Math.min(gap,1100))/Math.max(.5,Math.min(4,Number(speed)||1)));
+}
 export function shareHash(url,count,s){
  return '#'+new URLSearchParams({image:url,pieces:String(count),seed:String(s),v:String(VERSION)}).toString();
 }

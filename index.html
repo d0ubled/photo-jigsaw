@@ -21,7 +21,7 @@
  <div id="library" class="library-list"></div>
 </section>
 <section id="game" class="game" hidden>
- <div class="game-title"><div><span class="eyebrow">IN PLAY</span><h2 id="puzzle-name"></h2></div><div class="game-actions"><button class="outline small" id="collection">Puzzles</button><button class="outline small" id="actions">Manage ▾</button></div></div>
+ <div class="game-title"><div><span class="eyebrow">IN PLAY</span><h2 id="puzzle-name"></h2></div><div class="game-actions"><button class="outline small" id="collection">Puzzles</button><button class="outline small" id="replay-open">Replay</button><button class="outline small" id="actions">Manage ▾</button></div></div>
  <div id="manage" class="toolbar panel" hidden><button id="rename">Rename</button><button id="restart">Restart</button><button id="share">Share link</button><button id="export">Export file</button><button id="delete" class="danger">Delete</button></div>
  <div class="status-row"><span id="progress-label" aria-live="polite"></span><progress id="progress" value="0" max="12"></progress><span id="save-state">Saved locally</span></div>
  <div id="complete" class="success" hidden>🎉 Puzzle complete! Nicely done.</div>
@@ -32,7 +32,16 @@
 </section>
 <p id="message" role="status" aria-live="polite" hidden></p>
 </main>
-<footer>Photo Jigsaw · v1.0 · Local-first, no account required.</footer>
+<footer>Photo Jigsaw · v1.1 · Local-first, no account required.</footer>
+<dialog id="replay-dialog" aria-labelledby="replay-title">
+ <div class="section-heading"><div><span class="eyebrow">MOVE HISTORY</span><h2 id="replay-title">Watch your solve</h2></div><button id="replay-close" class="quiet" aria-label="Close replay">×</button></div>
+ <label for="replay-solve">Solve to replay</label><select id="replay-solve"></select>
+ <div id="replay-board" class="replay-board"></div>
+ <div class="replay-next"><div id="replay-piece"></div><p id="replay-status" aria-live="polite"></p></div>
+ <label for="replay-seek" class="visually-hidden">Replay move</label><input id="replay-seek" type="range" min="0" max="0" value="0" step="1">
+ <div class="replay-controls"><button id="replay-prev" class="outline" aria-label="Previous move">‹</button><button id="replay-play" class="primary">Play</button><button id="replay-next" class="outline" aria-label="Next move">›</button><label class="speed-label">Speed <select id="replay-speed" aria-label="Playback speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
+ <p class="replay-note">Idle time is shortened. Replay never changes your saved progress.</p>
+</dialog>
 <dialog id="export-dialog"><form method="dialog"><h2>Export puzzle</h2><p>A puzzle file includes the image and shuffle. Anyone with the file can import it.</p><label class="check"><input id="include-progress" type="checkbox" checked> Include progress and move history</label><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button value="export" class="primary">Download file</button></div></form></dialog>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button id="confirm-button" value="yes" class="primary">Confirm</button></div></form></dialog>
 <dialog id="rename-dialog"><form method="dialog"><h2>Rename puzzle</h2><label for="new-name">Name</label><input id="new-name" maxlength="80" required><div class="dialog-actions"><button value="cancel" formnovalidate class="outline">Cancel</button><button value="yes" class="primary">Save name</button></div></form></dialog>

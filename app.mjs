@@ -1,4 +1,4 @@
-import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed} from './engine.mjs';
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay} from './engine.mjs';
 import * as db from './db.mjs';
 const $=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
@@ -26,27 +26,29 @@ function photoSVG(piece,photo,viewBox){
  const im=sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`});svg.append(im,sv('path',{d:piece.d,fill:'none',stroke:'#284439','stroke-width':2,'stroke-linejoin':'round'}));return svg;
 }
 function box(piece){const m=Math.min(piece.w,piece.h)*.30;return [piece.x-m,piece.y-m,piece.w+2*m,piece.h+2*m].join(' ')}
-function board(){
+function renderBoard(target,layout,placedIds,photo,highlight=null){
  const svg=sv('svg',{viewBox:`0 0 ${WIDTH} ${HEIGHT}`,role:'img','aria-label':'Puzzle board with target outlines'});
  const defs=sv('defs');svg.append(defs);
- const placed=new Set(active.solve.placed),photo=objectURL(active);
+ const placed=new Set(placedIds);
  // Draw all target outlines first, then snapped image pieces so tabs obscure the adjacent outlines.
- for(const piece of pieces){const p=sv('path',{d:piece.d,class:'slot','data-slot':piece.id});svg.append(p)}
- for(const piece of pieces){if(!placed.has(piece.id))continue;
-  const clip=sv('clipPath',{id:'board-'+(++serial)});clip.append(sv('path',{d:piece.d}));defs.append(clip);svg.append(sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`}),sv('path',{d:piece.d,fill:'none',class:'placed'}));}
- $('board').replaceChildren(svg);
+ for(const piece of layout){const p=sv('path',{d:piece.d,class:'slot','data-slot':piece.id});svg.append(p)}
+ for(const piece of layout){if(!placed.has(piece.id))continue;
+  const clip=sv('clipPath',{id:'board-'+(++serial)});clip.append(sv('path',{d:piece.d}));defs.append(clip);svg.append(sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`}),sv('path',{d:piece.d,fill:'none',class:piece.id===highlight?'placed replay-highlight':'placed'}));}
+ target.replaceChildren(svg);
 }
+function board(){renderBoard($('board'),pieces,active.solve.placed,objectURL(active))}
 function tray(){
  const area=$('tray'),top=area.scrollTop;area.replaceChildren();
  const placed=new Set(active.solve.placed),available=active.solve.initialTray.filter(id=>!placed.has(id));
  const pageSize=12,pages=Math.max(1,Math.ceil(available.length/pageSize));trayPage=Math.min(trayPage,pages-1);
  $('tray-nav').hidden=pages===1;$('tray-prev').disabled=trayPage===0;$('tray-next').disabled=trayPage===pages-1;$('tray-page').textContent=`Page ${trayPage+1} / ${pages}`;
  for(const id of available.slice(trayPage*pageSize,(trayPage+1)*pageSize)){const p=pieces[id],b=document.createElement('button');b.className='piece';b.dataset.piece=id;b.setAttribute('aria-label',`Select piece ${id+1}`);b.setAttribute('aria-pressed','false');b.append(photoSVG(p,objectURL(active),box(p)));b.addEventListener('pointerdown',e=>begin(e,id,b));b.addEventListener('click',e=>{if(e.detail===0){choose(id);e.preventDefault()}});area.append(b)}
- area.scrollTop=0;if(selected!==null){const b=area.querySelector('[data-piece=+selected+]');if(b){b.classList.add('selected');b.setAttribute('aria-pressed','true')}}
+ area.scrollTop=0;if(selected!==null){const b=area.querySelector('[data-piece="'+selected+'"]');if(b){b.classList.add('selected');b.setAttribute('aria-pressed','true')}}
 }
 function stats(){
  const n=active.solve.placed.length,max=active.count;$('progress-label').textContent=`${n} of ${max} pieces`;$('progress').max=max;$('progress').value=n;$('tray-count').textContent=`${max-n} left`;$('complete').hidden=n!==max;
  if(n===max)$('hint').textContent='Every piece is in place!';
+ $('replay-open').disabled=!n&&!active.history?.some(s=>s.moves.length);
 }
 function open(p,scroll=false){
  cancelDrag();active=p;selected=null;trayPage=0;pieces=geometry(p.count,p.solve.seed);$('game').hidden=false;$('create').hidden=true;$('manage').hidden=true;$('reference').hidden=true;$('preview').setAttribute('aria-pressed','false');$('puzzle-name').textContent=p.name;$('share').disabled=!p.publicImage;$('share').title=p.publicImage?'Share the public image and exact shuffle':'Uploaded photos are private; use Export file instead.';$('reference-image').src=objectURL(p);$('hint').textContent='Choose a piece to begin.';state(storageOK?'Saved locally':'Not saved');board();tray();stats();library();
@@ -83,6 +85,51 @@ window.addEventListener('pointermove',e=>{
 window.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const {id,ghost}=drag;cancelDrag();if(ghost){if(!place(id,e.clientX,e.clientY,'drag')){if(selected!==id)choose(id)}}else choose(id)});
 window.addEventListener('pointercancel',cancelDrag);
 $('board').addEventListener('click',e=>{if(selected!==null)place(selected,e.clientX,e.clientY,'tap')});
+// Replay uses a snapshot of the selected solve, never the mutable active solve.
+let replay=null,replayTimer=null,replayPlaying=false;
+const replayDialog=$('replay-dialog');
+function originalTime(ms){const seconds=Math.floor(ms/1000),h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?`${h}h ${m}m ${s}s`:`${m}m ${s}s`}
+function pauseReplay(){clearTimeout(replayTimer);replayTimer=null;replayPlaying=false;$('replay-play').textContent='Play'}
+function drawReplay(index){
+ if(!replay)return;const f=replayFrame(replay.solve,index);replay.index=f.index;
+ renderBoard($('replay-board'),replay.layout,f.placed,replay.photo,f.last?.pieceId);
+ const upcoming=$('replay-piece');upcoming.replaceChildren();
+ if(f.next){const p=replay.layout[f.next.pieceId];upcoming.append(photoSVG(p,replay.photo,box(p)))}
+ $('replay-status').textContent=`Move ${f.index} of ${replay.solve.moves.length} · ${originalTime(f.elapsedMs)} elapsed · ${f.remaining.length} pieces left`+(f.next?` · Next: piece ${f.next.pieceId+1}`:' · End of recording');
+ $('replay-seek').max=replay.solve.moves.length;$('replay-seek').value=f.index;
+ $('replay-prev').disabled=f.index===0;$('replay-next').disabled=!f.next;
+ if(!f.next){pauseReplay();$('replay-play').textContent='Replay again'}
+}
+function selectReplay(){
+ pauseReplay();if(!replay)return;
+ const index=Number($('replay-solve').value);
+ replay.solve=replay.solves[index];replay.layout=geometry(replay.count,replay.solve.seed);
+ drawReplay(0);
+}
+function scheduleReplay(){
+ clearTimeout(replayTimer);if(!replayPlaying||!replay||!replayDialog.open)return;
+ const delay=replayDelay(replay.solve,replay.index,$('replay-speed').value);
+ if(!delay){pauseReplay();return}
+ replayTimer=setTimeout(()=>{if(replayPlaying&&replayDialog.open){drawReplay(replay.index+1);scheduleReplay()}},delay)
+}
+$('replay-open').onclick=()=>{
+ if(!active)return;cancelDrag();pauseReplay();
+ const candidates=[active.solve,...(active.history||[]).slice().reverse()].filter(s=>s.moves.length>0);
+ if(!candidates.length){notice('Place a piece before watching a replay.');return}
+ try{replay={count:active.count,photo:objectURL(active),solves:candidates.map(s=>validateSolve(s,active.count)),index:0,solve:null,layout:null}}
+ catch(e){notice('Unable to replay this history: '+e.message,true);return}
+ const sel=$('replay-solve');sel.replaceChildren();
+ candidates.forEach((s,i)=>{const o=document.createElement('option');o.value=i;const type=s===active.solve?'Current solve':'Archived solve';o.textContent=`${type} · ${s.moves.length}/${active.count} · ${new Date(s.startedAt).toLocaleString()}`;sel.append(o)});
+ sel.value='0';$('replay-speed').value='1';selectReplay();replayDialog.showModal()
+};
+$('replay-solve').onchange=selectReplay;
+$('replay-close').onclick=()=>replayDialog.close();
+replayDialog.addEventListener('close',()=>{pauseReplay();replay=null;$('replay-board').replaceChildren();$('replay-piece').replaceChildren()});
+$('replay-seek').oninput=e=>{pauseReplay();drawReplay(e.target.value)};
+$('replay-prev').onclick=()=>{pauseReplay();drawReplay(replay.index-1)};
+$('replay-next').onclick=()=>{pauseReplay();drawReplay(replay.index+1)};
+$('replay-speed').onchange=()=>{if(replayPlaying)scheduleReplay()};
+$('replay-play').onclick=()=>{if(!replay)return;if(replayPlaying){pauseReplay();return}if(replay.index===replay.solve.moves.length)drawReplay(0);replayPlaying=true;$('replay-play').textContent='Pause';scheduleReplay()};
 $('preview').onclick=()=>{$('reference').hidden=!$('reference').hidden;$('preview').setAttribute('aria-pressed',String(!$('reference').hidden))};
 $('collection').onclick=()=>$('saved-section').scrollIntoView({block:'start',behavior:'smooth'});
 $('actions').onclick=()=>$('manage').hidden=!$('manage').hidden;

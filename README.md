@@ -1,4 +1,4 @@
-# Photo Jigsaw — first release (1.0)
+# Photo Jigsaw — release 1.1
 
 A static browser jigsaw app with complementary Bézier tabs and slots, three piece counts (12, 24, 48), local IndexedDB saves, deterministic shuffle, and timestamped move history.
 
@@ -12,8 +12,8 @@ Create a new public repository under the owner's account, e.g. `photo-jigsaw`. P
 - Photos are center-cropped to 4:3 and normalized to 1440×1080 JPEG locally. Unsupported HEIC or other formats should be converted to JPEG on the device.
 - Public HTTPS image URLs must directly serve an image and permit cross-origin access; expiry/removal can break future shares. Google Photos and iCloud share pages aren't direct images: download the photo, then upload it. The app never sends uploaded photos to servers.
 - IndexedDB stores each individual puzzle's image, seed, initial tray, current solve, and archived prior solves. The most recent active puzzle ID is stored in localStorage. Browser data clearing, storage eviction, and private browsing can remove saved puzzles; export backups.
-- Every committed placement is appended in chronological order: `seq`, wall-clock `at` (epoch milliseconds), `elapsedMs` from solve start, stable row-major `pieceId`, `from`, `to.slot`, and input method. Invalid drops are not committed. A replay can regenerate geometry from count and seed and apply the log in sequence, optionally compressing idle gaps. Restart keeps the same seed and archives the previous solve. The share link encodes public-image URL, count, and seed, never private photo or progress. Import makes an independent copy.
-- Replay player, piece rotation, and 250/500-piece modes are explicitly deferred.
+- Every committed placement is appended in chronological order: `seq`, wall-clock `at` (epoch milliseconds), `elapsedMs` from solve start, stable row-major `pieceId`, `from`, `to.slot`, and input method. Invalid drops are not committed. The replay player regenerates geometry from the count and seed and applies the log in sequence. It supports current and archived solves, play/pause, step, seek, speed and compressed idle gaps; original elapsed time remains visible. Replay never changes progress. Restart keeps the same seed and archives the previous solve. The share link encodes public-image URL, count, and seed, never private photo or progress. Import makes an independent copy.
+- Piece rotation and 250/500-piece modes are explicitly deferred until the board and tray support comfortable zoom and navigation.
 
 ## Tests
 `npm test` (Node test runner), `npm run build`. Browser scenario: install Playwright in a suitable test environment (`npm install --no-save playwright`, `npx playwright install chromium webkit`), then `npm run test:browser`. Set `CHROMIUM_PATH` only for an existing system Chromium; otherwise the script uses Playwright's browser. The remote-image browser test uses a controlled intercepted image response; a separate live direct image URL check is needed after deployment.
@@ -23,4 +23,4 @@ Create a new public repository under the owner's account, e.g. `photo-jigsaw`. P
 2. Upload a photo at 48 pieces; use tray paging; toggle Reference. Place a piece, switch to the demo, then switch back and reload. Both maintain independent progress.
 3. Rename, export with progress, import it, and compare the progress. Export without progress then import for a fresh solve. Restart & delete a disposable puzzle.
 4. Create from a direct public HTTPS image that permits CORS, copy Share link, and open it in a private window or another phone. Same count and shuffle, zero progress.
-5. Complete a 12-piece puzzle. Confirm completion feedback.
+5. Complete a 12-piece puzzle. Confirm completion feedback. Open Replay, seek to the end, play again, and close it. Restart and open Replay again to watch the archived solve without modifying the new one.

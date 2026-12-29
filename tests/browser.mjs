@@ -27,6 +27,18 @@ async function scenario(browser,device,label){
  let p=await tapPlacement(page,12);
  const original=p.id;assert.equal(p.solve.moves.length,1);await page.reload();await waitSaved(page);assert.equal(await page.locator('#progress-label').textContent(),'1 of 12 pieces');
  await tapPlacement(page,12,'drag',false);
+ // Replay is read-only, including stepping, seeking and autoplay.
+ const beforeReplay=(await getDB(page)).find(q=>q.id===original).solve;
+ await page.locator('#replay-open').tap();await page.locator('#replay-dialog').waitFor();
+ assert.match(await page.locator('#replay-status').textContent(),/Move 0 of 2/);
+ await page.locator('#replay-next').tap();assert.equal(await page.locator('#replay-board .placed').count(),1);
+ assert.equal(await page.locator('#board .placed').count(),2);
+ await page.locator('#replay-seek').press('End');assert.equal(await page.locator('#replay-board .placed').count(),2);
+ await page.locator('#replay-speed').selectOption('4');await page.locator('#replay-play').tap();
+ await page.waitForFunction(()=>document.getElementById('replay-play').textContent==='Replay again');
+ await page.locator('#replay-close').tap();
+ assert.deepEqual((await getDB(page)).find(q=>q.id===original).solve,beforeReplay);
+
  await page.screenshot({path:'tests/'+label+'-phone.png',fullPage:false});
  await page.locator('#new-toggle').tap();await page.locator('input[value="48"] + span').tap();await page.locator('#upload').setInputFiles({name:'test-photo.svg',mimeType:'image/svg+xml',buffer:await readFile('dist/demo.svg')});await page.waitForFunction(()=>document.getElementById('progress-label').textContent==='0 of 48 pieces');await waitSaved(page);
  assert.equal(await page.locator('#tray-page').textContent(),'Page 1 / 4');await page.locator('#tray-next').tap();assert.equal(await page.locator('#tray-page').textContent(),'Page 2 / 4');const upload=await tapPlacement(page,48);assert.equal(upload.solve.moves.length,1);
@@ -39,6 +51,11 @@ async function scenario(browser,device,label){
  const imported=(await getDB(page)).find(q=>q.id!==upload.id&&q.name==='My upload');assert.deepEqual(imported.solve,upload.solve);
  await page.locator('#actions').tap();await page.locator('#restart').tap();await page.locator('#confirm-button').tap();await waitSaved(page);
  let r=(await getDB(page)).find(q=>q.id===imported.id);assert.equal(r.solve.moves.length,0);assert.deepEqual(r.history[0].moves,upload.solve.moves);
+ await page.reload();await waitSaved(page);await page.locator('#replay-open').tap();
+ assert.match(await page.locator('#replay-solve option:checked').textContent(),/Archived solve/);
+ await page.locator('#replay-seek').press('End');assert.equal(await page.locator('#replay-board .placed').count(),1);
+ assert.equal(await page.locator('#board .placed').count(),0);await page.locator('#replay-close').tap();
+
  await page.locator('#actions').tap();await page.locator('#delete').tap();await page.locator('#confirm-button').tap();await page.waitForFunction(()=>document.querySelectorAll('.saved-card').length===2);
  await page.locator('#new-toggle').tap();await page.locator('input[value="24"] + span').tap();await page.locator('#image-url').fill(external);await page.locator('#url-form button').tap();await page.waitForFunction(()=>document.getElementById('progress-label').textContent==='0 of 24 pieces');await waitSaved(page);
  const shared=(await getDB(page)).find(q=>q.publicImage===external);

@@ -3,3 +3,24 @@
 @media(max-width:360px){.brand p{display:none}.mark{display:none}.choices span{font-size:.8rem}.board-header p{font-size:.71rem}}
 .tray-nav{display:flex;justify-content:space-between;align-items:center;gap:.4rem;color:var(--muted);font-size:.78rem}.tray-nav button{min-width:76px}#tray{max-height:none;overflow:visible}
 .game-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.3rem;flex-shrink:0}.game-title>div:first-child{min-width:0}@media(max-width:390px){.game-actions{gap:.22rem}.game-actions button{padding:.35rem .48rem;font-size:.76rem}}
+
+/* Replay stays independent from the playable board and fits small screens. */
+#replay-dialog{max-width:min(94vw,560px);max-height:94dvh;overflow:auto;padding:.9rem}
+#replay-dialog select{font:inherit;min-height:44px;border:1px solid #a6b6aa;border-radius:.55rem;padding:.35rem;color:#183b35;background:#fff}
+#replay-solve{width:100%;margin:.3rem 0 .65rem}
+.replay-board{width:100%;aspect-ratio:4/3;background:#dfe5d9;border:2px solid #8b9c8f;border-radius:.35rem;overflow:hidden}
+.replay-board svg{width:100%;height:100%;display:block}
+.replay-board .slot{fill:#f8f9f1;stroke:#aab8aa;stroke-width:1.8;stroke-dasharray:5 4}
+.replay-board .placed{stroke:#49685a;stroke-width:.7;pointer-events:none}
+.replay-board .replay-highlight{stroke:#ca8128;stroke-width:5}
+.replay-next{display:flex;align-items:center;gap:.55rem;min-height:52px;margin:.35rem 0}
+#replay-piece{width:44px;height:44px;flex:none}
+#replay-piece:empty{display:none}
+#replay-piece svg{width:100%;height:100%}
+#replay-status{font-size:.8rem;color:var(--muted);margin:0}
+#replay-seek{width:100%;accent-color:var(--green);height:35px;cursor:pointer}
+.replay-controls{display:flex;justify-content:space-between;gap:.35rem;align-items:center;flex-wrap:wrap}
+.replay-controls button{min-width:44px}.replay-controls #replay-play{flex:1}
+.speed-label{display:flex;gap:.35rem;align-items:center;font-size:.82rem}
+.replay-note{font-size:.76rem;color:var(--muted);margin:.6rem 0 0}
+@media(max-width:390px){.game-actions{max-width:57%}.game-actions button{min-height:44px}}

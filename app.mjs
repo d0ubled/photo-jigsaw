@@ -1,0 +1,143 @@
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed} from './engine.mjs';
+import * as db from './db.mjs';
+const $=id=>document.getElementById(id);
+const ns='http://www.w3.org/2000/svg';
+const MAX_INPUT=30*1024*1024,MAX_EXPORT=20*1024*1024;
+let puzzles=[],active=null,pieces=[],selected=null,trayPage=0,drag=null,serial=0,noticeTimer,storageOK=true,busy=false,queue=Promise.resolve(),imageURLs=new Map();
+const sv=(tag,attrs={})=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
+const nameOf=s=>String(s||'Untitled puzzle').trim().slice(0,80)||'Untitled puzzle';
+const choice=()=>Number(document.querySelector('input[name=difficulty]:checked').value);
+function notice(message,persistent=false){clearTimeout(noticeTimer);$('message').textContent=message;$('message').hidden=false;if(!persistent)noticeTimer=setTimeout(()=>$('message').hidden=true,5500)}
+function state(message){$('save-state').textContent=message}
+function setBusy(v){busy=v;for(const id of ['demo','upload','import'])$(id).disabled=v;$('url-form').querySelector('button').disabled=v}
+function objectURL(p){if(!imageURLs.has(p.id))imageURLs.set(p.id,URL.createObjectURL(p.photo));return imageURLs.get(p.id)}
+function forgetURL(id){const u=imageURLs.get(id);if(u)URL.revokeObjectURL(u);imageURLs.delete(id)}
+function write(p){const snapshot=structuredClone(p);state('Saving…');const task=queue.catch(()=>{}).then(()=>db.save(snapshot));queue=task;return task.then(()=>{storageOK=true;if(active?.id===p.id)state('Saved locally');}).catch(e=>{storageOK=false;state('Not saved');notice('Could not save locally. Storage may be full or blocked. Export your puzzle before leaving.',true);throw e})}
+function sort(){puzzles.sort((a,b)=>b.updatedAt-a.updatedAt)}
+function library(){
+ sort();$('library').replaceChildren();$('saved-count').textContent=puzzles.length?String(puzzles.length):'';
+ for(const p of puzzles){const b=document.createElement('button');b.className='saved-card';b.dataset.id=p.id;b.setAttribute('aria-current',String(active?.id===p.id));
+  const img=document.createElement('img');img.src=objectURL(p);img.alt='';const title=document.createElement('strong');title.textContent=p.name;const info=document.createElement('small');info.textContent=`${p.count} pieces · ${p.solve.placed.length}/${p.count}`;
+  b.append(img,title,info);b.addEventListener('click',()=>open(p,true));$('library').append(b);}
+}
+function photoSVG(piece,photo,viewBox){
+ const svg=sv('svg',{viewBox, 'aria-hidden':'true',preserveAspectRatio:'xMidYMid meet'});
+ const defs=sv('defs'),clip=sv('clipPath',{id:'clip-'+(++serial)}),path=sv('path',{d:piece.d});clip.append(path);defs.append(clip);svg.append(defs);
+ const im=sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`});svg.append(im,sv('path',{d:piece.d,fill:'none',stroke:'#284439','stroke-width':2,'stroke-linejoin':'round'}));return svg;
+}
+function box(piece){const m=Math.min(piece.w,piece.h)*.30;return [piece.x-m,piece.y-m,piece.w+2*m,piece.h+2*m].join(' ')}
+function board(){
+ const svg=sv('svg',{viewBox:`0 0 ${WIDTH} ${HEIGHT}`,role:'img','aria-label':'Puzzle board with target outlines'});
+ const defs=sv('defs');svg.append(defs);
+ const placed=new Set(active.solve.placed),photo=objectURL(active);
+ // Draw all target outlines first, then snapped image pieces so tabs obscure the adjacent outlines.
+ for(const piece of pieces){const p=sv('path',{d:piece.d,class:'slot','data-slot':piece.id});svg.append(p)}
+ for(const piece of pieces){if(!placed.has(piece.id))continue;
+  const clip=sv('clipPath',{id:'board-'+(++serial)});clip.append(sv('path',{d:piece.d}));defs.append(clip);svg.append(sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`}),sv('path',{d:piece.d,fill:'none',class:'placed'}));}
+ $('board').replaceChildren(svg);
+}
+function tray(){
+ const area=$('tray'),top=area.scrollTop;area.replaceChildren();
+ const placed=new Set(active.solve.placed),available=active.solve.initialTray.filter(id=>!placed.has(id));
+ const pageSize=12,pages=Math.max(1,Math.ceil(available.length/pageSize));trayPage=Math.min(trayPage,pages-1);
+ $('tray-nav').hidden=pages===1;$('tray-prev').disabled=trayPage===0;$('tray-next').disabled=trayPage===pages-1;$('tray-page').textContent=`Page ${trayPage+1} / ${pages}`;
+ for(const id of available.slice(trayPage*pageSize,(trayPage+1)*pageSize)){const p=pieces[id],b=document.createElement('button');b.className='piece';b.dataset.piece=id;b.setAttribute('aria-label',`Select piece ${id+1}`);b.setAttribute('aria-pressed','false');b.append(photoSVG(p,objectURL(active),box(p)));b.addEventListener('pointerdown',e=>begin(e,id,b));b.addEventListener('click',e=>{if(e.detail===0){choose(id);e.preventDefault()}});area.append(b)}
+ area.scrollTop=0;if(selected!==null){const b=area.querySelector('[data-piece=+selected+]');if(b){b.classList.add('selected');b.setAttribute('aria-pressed','true')}}
+}
+function stats(){
+ const n=active.solve.placed.length,max=active.count;$('progress-label').textContent=`${n} of ${max} pieces`;$('progress').max=max;$('progress').value=n;$('tray-count').textContent=`${max-n} left`;$('complete').hidden=n!==max;
+ if(n===max)$('hint').textContent='Every piece is in place!';
+}
+function open(p,scroll=false){
+ cancelDrag();active=p;selected=null;trayPage=0;pieces=geometry(p.count,p.solve.seed);$('game').hidden=false;$('create').hidden=true;$('manage').hidden=true;$('reference').hidden=true;$('preview').setAttribute('aria-pressed','false');$('puzzle-name').textContent=p.name;$('share').disabled=!p.publicImage;$('share').title=p.publicImage?'Share the public image and exact shuffle':'Uploaded photos are private; use Export file instead.';$('reference-image').src=objectURL(p);$('hint').textContent='Choose a piece to begin.';state(storageOK?'Saved locally':'Not saved');board();tray();stats();library();
+ try{localStorage.setItem('photo-jigsaw-active',p.id)}catch{}
+ if(scroll)$('game').scrollIntoView({block:'start',behavior:'instant'});
+}
+$('tray-prev').onclick=()=>{if(trayPage>0){selected=null;trayPage--;tray();$('hint').textContent='Choose a piece to begin.'}};
+$('tray-next').onclick=()=>{selected=null;trayPage++;tray();$('hint').textContent='Choose a piece to begin.'};
+function choose(id){
+ if(!active||active.solve.placed.includes(id))return;
+ selected=selected===id?null:id;
+ for(const b of $('tray').children){const yes=Number(b.dataset.piece)===selected;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))}
+ $('hint').textContent=selected===null?'Choose a piece to begin.':'Piece selected. Tap its matching spot on the board.';
+}
+function coords(x,y){const r=$('board').querySelector('svg').getBoundingClientRect();return {x:(x-r.left)*WIDTH/r.width,y:(y-r.top)*HEIGHT/r.height,inside:x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}}
+function place(id,x,y,method){
+ if(!active||id===null)return false;const point=coords(x,y),p=pieces[id];
+ // Center must be within the target cell plus a small snap margin; incorrect drops never change state.
+ if(!point.inside||Math.abs(point.x-p.cx)>p.w*.54||Math.abs(point.y-p.cy)>p.h*.54){$('hint').textContent='Not quite. Try the matching spot.';return false}
+ if(!commit(active.solve,id,active.count,method))return false;
+ active.updatedAt=Date.now();selected=null;board();tray();stats();library();$('hint').textContent=active.solve.placed.length===active.count?'Every piece is in place!':'Nice fit! Pick another piece.';write(active).catch(()=>{});return true;
+}
+function cancelDrag(){if(drag){drag.ghost?.remove();drag.b.classList.remove('dragging');try{drag.b.releasePointerCapture(drag.pointer)}catch{}drag=null}}
+function begin(e,id,b){
+ if(drag||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);drag={pointer:e.pointerId,id,b,x:e.clientX,y:e.clientY,ghost:null};
+}
+window.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.pointer)return;
+ if(!drag.ghost&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7){
+  const p=pieces[drag.id],g=document.createElement('div');g.className='ghost';const r=$('board').getBoundingClientRect(),m=Math.min(p.w,p.h)*.30;g.style.width=(p.w+2*m)/WIDTH*r.width+'px';g.style.height=(p.h+2*m)/HEIGHT*r.height+'px';g.append(photoSVG(p,objectURL(active),box(p)));document.body.append(g);drag.ghost=g;drag.b.classList.add('dragging');
+ }
+ if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';}
+});
+window.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const {id,ghost}=drag;cancelDrag();if(ghost){if(!place(id,e.clientX,e.clientY,'drag')){if(selected!==id)choose(id)}}else choose(id)});
+window.addEventListener('pointercancel',cancelDrag);
+$('board').addEventListener('click',e=>{if(selected!==null)place(selected,e.clientX,e.clientY,'tap')});
+$('preview').onclick=()=>{$('reference').hidden=!$('reference').hidden;$('preview').setAttribute('aria-pressed',String(!$('reference').hidden))};
+$('collection').onclick=()=>$('saved-section').scrollIntoView({block:'start',behavior:'smooth'});
+$('actions').onclick=()=>$('manage').hidden=!$('manage').hidden;
+$('new-toggle').onclick=()=>{$('create').hidden=false;$('create').scrollIntoView({behavior:'smooth',block:'start'})};
+$('close-create').onclick=()=>{$('create').hidden=true};
+function decode(blob){return new Promise((resolve,reject)=>{const img=new Image(),u=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(u);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(u);reject(Error('Unable to decode this image. Try a JPG, PNG, or WebP photo.'))};img.src=u})}
+async function normalize(blob){
+ if(!blob||blob.size>MAX_INPUT)throw Error('Choose an image smaller than 30 MB.');
+ if(!/^image\//.test(blob.type))throw Error('This file is not a supported image.');
+ const img=await decode(blob),w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error('Invalid image dimensions.');
+ const c=document.createElement('canvas');c.width=1440;c.height=1080;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+ const s=Math.max(c.width/w,c.height/h),dw=w*s,dh=h*s;ctx.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
+ return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Could not prepare the photo.')), 'image/jpeg',.91));
+}
+async function fetchPhoto(url){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const r=await fetch(url,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});if(!r.ok)throw Error('Image request failed ('+r.status+').');
+  const type=r.headers.get('content-type')||'';if(!/^image\//i.test(type))throw Error('This URL returns a page rather than an image. Download the photo, then upload it.');
+  if(Number(r.headers.get('content-length'))>MAX_INPUT)throw Error('The remote image is too large.');
+  return await normalize(await r.blob());
+ }catch(e){if(e instanceof TypeError||e.name==='AbortError')throw Error('Cannot read this image URL. It may require sign-in, block cross-origin access, or be unavailable. Download the photo and upload it instead.');throw e}
+ finally{clearTimeout(timer)}
+}
+async function add(photo,name,count,source=null,s=seed(),solve=null,history=[]){
+ const p={id:crypto.randomUUID(),name:nameOf(name),count,photo,publicImage:source,createdAt:Date.now(),updatedAt:Date.now(),solve:solve||newSolve(count,s),history};
+ await write(p);puzzles.push(p);open(p,true);notice('Puzzle saved on this device.');return p;
+}
+async function createTask(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){notice(e.message||String(e),true)}finally{setBusy(false)}}
+$('demo').onclick=()=>createTask(async()=>{const b=await (await fetch('./demo.svg')).blob();await add(await normalize(b),'Coastal afternoon',choice())});
+$('upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)createTask(async()=>add(await normalize(f),f.name.replace(/\.[^.]+$/,''),choice()))};
+$('url-form').onsubmit=e=>{e.preventDefault();createTask(async()=>{const u=publicURL($('image-url').value);await add(await fetchPhoto(u),'Public image puzzle',choice(),u);$('image-url').value='';})};
+function ask(title,desc,button){$('confirm-title').textContent=title;$('confirm-text').textContent=desc;$('confirm-button').textContent=button;const d=$('confirm-dialog');d.returnValue='';return new Promise(resolve=>{d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true});d.showModal()})}
+$('rename').onclick=()=>{const p=active,d=$('rename-dialog');$('new-name').value=p.name;d.returnValue='';d.addEventListener('close',async()=>{if(d.returnValue==='yes'){p.name=nameOf($('new-name').value);p.updatedAt=Date.now();if(active===p)$('puzzle-name').textContent=p.name;library();await write(p).catch(()=>{})}},{once:true});d.showModal()};
+$('restart').onclick=async()=>{const p=active;if(!await ask('Restart this puzzle?','Your current solve will be archived. The puzzle will start again with the same shuffle.','Restart'))return;
+ p.history.push(p.solve);p.solve=newSolve(p.count,p.solve.seed);p.updatedAt=Date.now();open(p);await write(p).catch(()=>{});notice('Fresh solve started. Prior move history retained.')};
+$('delete').onclick=async()=>{const p=active;if(!await ask('Delete this puzzle?','This removes the local photo, progress and move history. Export it first if you want to keep it.','Delete'))return;
+ try{await queue.catch(()=>{});await db.remove(p.id);puzzles=puzzles.filter(q=>q.id!==p.id);forgetURL(p.id);active=null;if(puzzles.length)open(puzzles[0]);else{$('game').hidden=true;$('create').hidden=false;library();try{localStorage.removeItem('photo-jigsaw-active')}catch{}}notice('Puzzle deleted.')}catch(e){notice('Could not delete puzzle: '+e.message,true)}};
+$('share').onclick=async()=>{if(!active?.publicImage)return;const url=new URL(location.href);url.hash=shareHash(active.publicImage,active.count,active.solve.seed).slice(1);try{await navigator.clipboard.writeText(url.href);notice('Share link copied. It opens a fresh puzzle with the same shuffle.')}catch{window.prompt('Copy your puzzle link:',url.href)}};
+function asData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)})}
+$('export').onclick=()=>{const p=active,d=$('export-dialog');d.returnValue='';d.addEventListener('close',()=>{if(d.returnValue==='export')createTask(async()=>{
+ const include=$('include-progress').checked,out={format:'photo-jigsaw',version:VERSION,name:p.name,count:p.count,seed:p.solve.seed,photo:await asData(p.photo),publicImage:p.publicImage};
+ if(include){out.solve=p.solve;out.history=p.history}
+ const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=p.name.replace(/[^a-z0-9 _-]/gi,'_')+'.jigsaw';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('Puzzle export downloaded.');
+ })},{once:true});d.showModal()};
+$('import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;createTask(async()=>{
+ if(f.size>MAX_EXPORT)throw Error('Puzzle file is too large.');let p;try{p=JSON.parse(await f.text())}catch{throw Error('Invalid puzzle file.')}
+ if(p?.format!=='photo-jigsaw'||p.version!==VERSION||!SIZES[p.count]||!validSeed(p.seed)||typeof p.photo!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo))throw Error('Unsupported or invalid puzzle file.');
+ const photo=await (await fetch(p.photo)).blob(),img=await decode(photo);if(img.naturalWidth!==1440||img.naturalHeight!==1080)throw Error('Invalid puzzle image dimensions.');
+ let solve=null,history=[];if(p.solve!==undefined){solve=validateSolve(p.solve,p.count);if(solve.seed!==p.seed)throw Error('Puzzle seed does not match progress.');if(p.history!==undefined){if(!Array.isArray(p.history)||p.history.length>1000)throw Error('Invalid archived solves.');history=p.history.map(s=>validateSolve(s,p.count));if(history.some(s=>s.seed!==p.seed))throw Error('Archived solve does not match puzzle.');}}
+ const source=p.publicImage?publicURL(p.publicImage):null;await add(photo,nameOf(p.name),p.count,source,p.seed,solve,history);
+ })};
+async function init(){
+ try{puzzles=await db.all();library();let id;try{id=localStorage.getItem('photo-jigsaw-active')}catch{}const p=puzzles.find(q=>q.id===id)||puzzles[0];if(p)open(p,matchMedia('(max-width:650px)').matches);
+ }catch(e){storageOK=false;notice('Local storage could not be opened. Check your browser settings before creating puzzles.',true)}
+ if(location.hash){await createTask(async()=>{const s=parseShare(location.hash);if(!s)return;await add(await fetchPhoto(s.image),'Shared image puzzle',s.count,s.image,s.seed);history.replaceState(null,'',location.pathname+location.search)})}
+}
+init();

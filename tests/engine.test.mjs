@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SIZES,geometry,shuffle,newSolve,commit,validateSolve,shareHash,parseShare,publicURL} from '../engine.mjs';
+for(const n of [12,24,48]){
+ test(n+' deterministic pieces and tray',()=>{const p=geometry(n,123);assert.equal(p.length,n);assert.deepEqual(geometry(n,123),p);assert.equal(new Set(p.map(x=>x.id)).size,n);assert.equal(new Set(shuffle(n,123)).size,n);assert.deepEqual(shuffle(n,123),shuffle(n,123));assert.notDeepEqual(shuffle(n,123),shuffle(n,456));assert.ok(p.every(x=>x.d.startsWith('M')&&x.d.endsWith('Z')));});
+ test(n+' move reconstruction and validation',()=>{const s=newSolve(n,9,100);assert.equal(commit(s,2,n,'tap',200),true);assert.equal(commit(s,2,n,'drag',300),false);assert.equal(commit(s,n,n,'tap',400),false);assert.equal(commit(s,0,n,'drag',150),true);assert.deepEqual(s.moves.map(m=>m.elapsedMs),[100,100]);assert.deepEqual(validateSolve(s,n),s);assert.throws(()=>validateSolve({...s,placed:[0,2]},n));assert.throws(()=>validateSolve({...s,moves:s.moves.map(m=>({...m,seq:0}))},n));});
+}
+test('share URL round trip and safeguards',()=>{const image='https://example.com/a.jpg?size=large&x=1';assert.deepEqual(parseShare(shareHash(image,24,42)),{image,count:24,seed:42});assert.throws(()=>publicURL('http://example.com/a.jpg'));assert.throws(()=>publicURL('https://photos.app.goo.gl/abc'));assert.throws(()=>publicURL('https://www.icloud.com/photos/abc'));assert.throws(()=>publicURL('https://127.0.0.1/a.jpg'));assert.throws(()=>parseShare('#image=https://example.com/x&pieces=250&seed=10&v=1'));});

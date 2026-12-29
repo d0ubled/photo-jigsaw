@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#74b6ca"/><stop offset="1" stop-color="#f8d9a2"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#4f9eac"/><stop offset="1" stop-color="#125a62"/></linearGradient><linearGradient id="sand" x2="0" y2="1"><stop stop-color="#e1b77c"/><stop offset="1" stop-color="#9d714c"/></linearGradient></defs>
+<rect width="960" height="720" fill="url(#sky)"/><circle cx="725" cy="155" r="82" fill="#ffe5a1"/>
+<path d="M0 300 80 242 161 260 251 160 320 232 408 188 510 310Z" fill="#779c98"/><path d="M0 324 87 274 162 294 248 243 330 306 397 253 527 326Z" fill="#567c7d"/>
+<path d="M0 326H960V720H0Z" fill="url(#sea)"/>
+<path d="M0 417Q128 395 278 413T580 413T960 405M0 455Q145 440 330 454T680 444T960 438M0 514Q195 490 398 512T800 505T960 496" stroke="#a8d7cf" stroke-width="6" fill="none" opacity=".65"/>
+<path d="M0 575Q172 497 370 576T960 600V720H0" fill="url(#sand)"/><path d="M0 568Q175 490 370 568T960 592" fill="none" stroke="#f6e4b8" stroke-width="10"/>
+<path d="M0 278Q70 313 113 385L202 401 254 471 0 600Z" fill="#514f3e"/><path d="M0 263Q74 283 119 355L193 373 223 418 0 470Z" fill="#5d7850"/>
+<g fill="#e5ca8b" stroke="#523e2c" stroke-width="5"><path d="M129 342V254H197V362Z"/><path d="M145 254V185H183V254Z"/><path d="m137 185 27-36 28 36Z" fill="#a54236"/><rect x="157" y="207" width="14" height="25" fill="#649ca7"/><rect x="147" y="292" width="24" height="48" fill="#8b5a43"/></g>
+<path d="M584 373l40 41h-79z" fill="#faf1de"/><path d="M584 374v47" stroke="#483d31" stroke-width="3"/><path d="M544 422h85l-13 11h-58z" fill="#a64b3b"/>
+<g stroke="#364f51" stroke-width="4" fill="none" stroke-linecap="round"><path d="M480 126q12-12 25 0q13-12 25 0M547 101q10-10 21 0q10-10 21 0M814 258q13-12 25 0q12-12 25 0"/></g>
+<g fill="#7a6046"><ellipse cx="769" cy="644" rx="64" ry="13"/><ellipse cx="862" cy="688" rx="79" ry="17"/><ellipse cx="44" cy="687" rx="82" ry="19"/></g>
+<g stroke="#315e4a" stroke-width="9" stroke-linecap="round"><path d="M842 705q-14-62-1-126M841 601q-42-29-61-22M841 604q39-33 65-24M841 611q-28-46-10-70M848 621q37-11 50 4"/></g>
+</svg>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173a34"><title>Photo Jigsaw</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<header class="mast"><div class="brand"><span class="mark" aria-hidden="true">✿</span><div><h1>Photo Jigsaw</h1><p>Make a little time for the pieces.</p></div></div><button id="new-toggle" class="primary">＋ New puzzle</button></header>
+<main>
+<section id="create" class="panel create" aria-label="Create a puzzle">
+ <div class="section-heading"><div><span class="eyebrow">THE WORKSHOP</span><h2>Turn a picture into a puzzle</h2></div><button id="close-create" class="quiet" aria-label="Close create panel">×</button></div>
+ <fieldset><legend>Choose a challenge</legend><div class="choices"><label><input type="radio" name="difficulty" value="12" checked><span><b>12</b> pieces<br><small>Quick</small></span></label><label><input type="radio" name="difficulty" value="24"><span><b>24</b> pieces<br><small>Classic</small></span></label><label><input type="radio" name="difficulty" value="48"><span><b>48</b> pieces<br><small>Tricky</small></span></label></div></fieldset>
+ <div class="create-actions"><button id="demo" class="primary">Try the demo</button><label class="button outline" for="upload">Upload photo</label><input class="visually-hidden" id="upload" type="file" accept="image/*"></div>
+ <form id="url-form"><label for="image-url">Or paste a direct public image URL</label><div class="url-row"><input id="image-url" type="url" placeholder="https://…/photo.jpg" required><button class="outline" type="submit">Create</button></div></form>
+ <details><summary>Using Google Photos or Apple Photos?</summary><p>Open the share page, download the image to your device (or save it to Photos/Files), then choose <strong>Upload photo</strong>. Share pages are not direct image URLs. Public URLs must return an image and allow cross-origin access.</p></details>
+ <div class="privacy">🔒 Uploaded photos stay on this device unless you export them. Images are cropped to a 4:3 puzzle.</div>
+</section>
+<section id="saved-section" class="library panel" aria-label="Saved puzzles">
+ <div class="section-heading"><div><span class="eyebrow">YOUR COLLECTION</span><h2>Saved puzzles <span id="saved-count" class="muted"></span></h2></div><label class="button outline small" for="import">Import file</label><input class="visually-hidden" id="import" type="file" accept=".jigsaw,application/json"></div>
+ <div id="library" class="library-list"></div>
+</section>
+<section id="game" class="game" hidden>
+ <div class="game-title"><div><span class="eyebrow">IN PLAY</span><h2 id="puzzle-name"></h2></div><div class="game-actions"><button class="outline small" id="collection">Puzzles</button><button class="outline small" id="actions">Manage ▾</button></div></div>
+ <div id="manage" class="toolbar panel" hidden><button id="rename">Rename</button><button id="restart">Restart</button><button id="share">Share link</button><button id="export">Export file</button><button id="delete" class="danger">Delete</button></div>
+ <div class="status-row"><span id="progress-label" aria-live="polite"></span><progress id="progress" value="0" max="12"></progress><span id="save-state">Saved locally</span></div>
+ <div id="complete" class="success" hidden>🎉 Puzzle complete! Nicely done.</div>
+ <div class="play-layout">
+  <div class="board-column"><div class="board-header"><p>Drag a piece onto the board, or select a piece and tap its spot.</p><button id="preview" class="outline small" aria-pressed="false">Reference</button></div><div id="reference" hidden><img alt="Full reference image" id="reference-image"></div><div id="board" aria-label="Jigsaw board"></div></div>
+  <div class="tray-column"><div class="tray-header"><h3>Piece tray</h3><span id="tray-count"></span></div><div id="tray" aria-label="Available puzzle pieces"></div><div id="tray-nav" class="tray-nav" hidden><button id="tray-prev" class="outline small" aria-label="Previous tray page">‹ Prev</button><span id="tray-page"></span><button id="tray-next" class="outline small" aria-label="Next tray page">Next ›</button></div><p id="hint" aria-live="polite">Choose a piece to begin.</p></div>
+ </div>
+</section>
+<p id="message" role="status" aria-live="polite" hidden></p>
+</main>
+<footer>Photo Jigsaw · v1.0 · Local-first, no account required.</footer>
+<dialog id="export-dialog"><form method="dialog"><h2>Export puzzle</h2><p>A puzzle file includes the image and shuffle. Anyone with the file can import it.</p><label class="check"><input id="include-progress" type="checkbox" checked> Include progress and move history</label><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button value="export" class="primary">Download file</button></div></form></dialog>
+<dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button id="confirm-button" value="yes" class="primary">Confirm</button></div></form></dialog>
+<dialog id="rename-dialog"><form method="dialog"><h2>Rename puzzle</h2><label for="new-name">Name</label><input id="new-name" maxlength="80" required><div class="dialog-actions"><button value="cancel" formnovalidate class="outline">Cancel</button><button value="yes" class="primary">Save name</button></div></form></dialog>
+</body></html>

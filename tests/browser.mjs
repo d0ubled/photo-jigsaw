@@ -86,6 +86,12 @@ async function scenario(browser,device,label){
  await page.locator('#photo-dialog').waitFor();await page.locator('#photo-count').selectOption('48');await page.locator('#photo-dialog button[value=create]').tap();
  await page.waitForFunction(()=>document.querySelector('#puzzle-name').textContent==='camera-photo');await waitSaved(page);assert.equal(await page.locator('#progress-label').textContent(),'0 of 48 pieces');
  await page.reload();await waitSaved(page);assert.equal(await page.locator('#puzzle-name').textContent(),'camera-photo');
+ // Verify the real HEVC fixture, including generic Android metadata.
+ await page.locator('#import').setInputFiles({name:'heic-camera-photo',mimeType:'application/octet-stream',buffer:await readFile('tests/fixtures/color-quadrants.heic')});
+ await page.locator('#photo-dialog').waitFor({timeout:30000});await page.locator('#photo-count').selectOption('48');await page.locator('#photo-dialog button[value=create]').tap();
+ await page.waitForFunction(()=>document.querySelector('#puzzle-name').textContent==='heic-camera-photo');await waitSaved(page);
+ assert.equal(await page.locator('#progress-label').textContent(),'0 of 48 pieces');
+ await page.reload();await waitSaved(page);assert.equal(await page.locator('#puzzle-name').textContent(),'heic-camera-photo');
  await page.locator('#import').setInputFiles({name:'camera.HEIC',mimeType:'application/octet-stream',buffer:Buffer.from('0000ftypheic0000mif1')});
  await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('HEIC/HEIF'));assert.equal(await page.locator('#progress-label').textContent(),'0 of 48 pieces');
  assert.deepEqual(errors,[]);await fresh.close();await context.close();console.log(label+': demo, touch tap, mouse drag, upload, paging, independent resume, log, rename, export/import, restart, delete, fresh share PASS');

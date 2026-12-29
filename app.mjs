@@ -1,5 +1,5 @@
-import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces,classifyFile} from './engine.mjs?v=1.2.2';
-import * as db from './db.mjs?v=1.2.2';
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces,classifyFile} from './engine.mjs?v=1.2.3';
+import * as db from './db.mjs?v=1.2.3';
 const $=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
 const MAX_INPUT=30*1024*1024,MAX_EXPORT=20*1024*1024;
@@ -165,15 +165,41 @@ $('collection').onclick=()=>$('saved-section').scrollIntoView({block:'start',beh
 $('actions').onclick=()=>$('manage').hidden=!$('manage').hidden;
 $('new-toggle').onclick=()=>{$('create').hidden=false;$('create').scrollIntoView({behavior:'smooth',block:'start'})};
 $('close-create').onclick=()=>{$('create').hidden=true};
-function decode(blob){return new Promise((resolve,reject)=>{const img=new Image(),u=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(u);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(u);const highEfficiency=/heic|heif/.test(blob.type);reject(Error(highEfficiency?'This browser could not open the HEIC/HEIF photo. In Gallery, save a JPEG copy if available, or take a screenshot of the photo and choose that instead.':'This photo could not be opened. Try a JPG, PNG or WebP file, or a screenshot of the photo.'))};img.src=u})}
+function decode(blob){return new Promise((resolve,reject)=>{const img=new Image(),u=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(u);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(u);reject(Error('This photo could not be opened. Try a JPG, PNG, HEIC or WebP file.'))};img.src=u})}
+async function decodeHighEfficiency(blob){
+ notice('Opening HEIC photo on this device…',true);
+ const input=await blob.arrayBuffer();
+ let worker;
+ try{
+  worker=new Worker(new URL('./heic-worker.mjs?v=1.2.3',import.meta.url),{type:'module'});
+  return await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('HEIC decoding timed out.')),90000);
+   worker.onmessage=({data})=>{clearTimeout(timer);if(data.error)reject(Error(data.error));else resolve(data)};
+   worker.onerror=()=>{clearTimeout(timer);reject(Error('HEIC decoder could not load.'))};
+   worker.onmessageerror=()=>{clearTimeout(timer);reject(Error('HEIC decoder could not return the photo.'))};
+   worker.postMessage(input,[input]);
+  });
+ }finally{worker?.terminate();}
+}
 async function normalize(blob){
  if(!blob||blob.size>MAX_INPUT)throw Error('Choose an image smaller than 30 MB.');
  const kind=classifyFile(new Uint8Array(await blob.slice(0,512).arrayBuffer()),blob.name||'',blob.type);
- if(kind.kind!=='photo')throw Error('Choose a photo (JPG, PNG, WebP) or a saved .jigsaw puzzle file.');
+ if(kind.kind!=='photo')throw Error('Choose a photo (JPG, PNG, HEIC, WebP) or a saved .jigsaw puzzle file.');
  if(blob.type!==kind.mime)blob=blob.slice(0,blob.size,kind.mime);
- const img=await decode(blob),w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error('Invalid image dimensions.');
+ let img,w,h;
+ try{img=await decode(blob);w=img.naturalWidth;h=img.naturalHeight;}
+ catch(e){
+  if(!/heic|heif/.test(kind.mime))throw e;
+  try{
+   const decoded=await decodeHighEfficiency(blob);w=decoded.width;h=decoded.height;
+   img=document.createElement('canvas');img.width=w;img.height=h;
+   img.getContext('2d').putImageData(new ImageData(decoded.data,w,h),0,0);
+  }catch(err){throw Error('Could not open this HEIC/HEIF photo. '+(err.message||'Try a smaller image.')+' You can also save a JPEG copy or choose a screenshot.');}
+ }
+ if(!w||!h)throw Error('Invalid image dimensions.');
  const c=document.createElement('canvas');c.width=1440;c.height=1080;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
  const s=Math.max(c.width/w,c.height/h),dw=w*s,dh=h*s;ctx.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
+ if(img instanceof HTMLCanvasElement){img.width=0;img.height=0;}
  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Could not prepare the photo.')), 'image/jpeg',.91));
 }
 async function fetchPhoto(url){
@@ -203,10 +229,12 @@ function selectedFile(e,askCount){
   const kind=classifyFile(new Uint8Array(await f.slice(0,512).arrayBuffer()),f.name,f.type);
   if(kind.kind==='photo'){
    const name=f.name.replace(/\.[^.]+$/,'')||'My photo';
-   const photo=await normalize(f),count=askCount?await choosePhotoCount(name):choice();
+   const photo=await normalize(f);
+   if(/heic|heif/.test(kind.mime))$('message').hidden=true;
+   const count=askCount?await choosePhotoCount(name):choice();
    if(count!==null)await add(photo,name,count);
   }else if(kind.kind==='puzzle'){await importPuzzle(f)}
-  else throw Error('This file is not a photo or a Photo Jigsaw backup. Choose a JPG, PNG, WebP, or .jigsaw file.');
+  else throw Error('This file is not a photo or a Photo Jigsaw backup. Choose a JPG, PNG, HEIC, WebP, or .jigsaw file.');
  });
 }
 $('url-form').onsubmit=e=>{e.preventDefault();createTask(async()=>{const u=publicURL($('image-url').value);await add(await fetchPhoto(u),'Public image puzzle',choice(),u);$('image-url').value='';})};

@@ -53,3 +53,18 @@ test('Android photo selection distinguishes image signatures from puzzle backups
  assert.deepEqual(classifyFile(bytes('bad JSON'),'archive.jigsaw',''),{kind:'puzzle'});
  assert.deepEqual(classifyFile(bytes('hello'),'notes.txt','text/plain'),{kind:'unknown'});
 });
+
+test('bundled HEIC codec decodes an actual HEVC still photo locally',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {decodeHeic}=await import('../heic.mjs');
+ const bytes=await readFile(new URL('./fixtures/color-quadrants.heic',import.meta.url));
+ const {width,height,data}=await decodeHeic(bytes);
+ assert.equal(width,320);assert.equal(height,240);assert.equal(data.length,width*height*4);
+ const pixel=(x,y)=>Array.from(data.subarray((y*width+x)*4,(y*width+x)*4+4));
+ assert.ok(pixel(40,40)[0]>180&&pixel(40,40)[1]<90);
+ assert.ok(pixel(280,40)[1]>150&&pixel(280,40)[0]<90);
+ assert.ok(pixel(40,200)[2]>150&&pixel(40,200)[0]<90);
+ assert.ok(pixel(280,200)[0]>180&&pixel(280,200)[1]>150);
+ assert.equal(pixel(40,40)[3],255);
+ await assert.rejects(decodeHeic(new Uint8Array([0,0,0,0])));
+});

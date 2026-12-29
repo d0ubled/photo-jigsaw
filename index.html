@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#173a34"><title>Photo Jigsaw</title>
-<link rel="stylesheet" href="./style.css?v=1.2.2"><script type="module" src="./app.mjs?v=1.2.2"></script>
+<link rel="stylesheet" href="./style.css?v=1.2.3"><script type="module" src="./app.mjs?v=1.2.3"></script>
 </head>
 <body>
 <header class="mast"><div class="brand"><span class="mark" aria-hidden="true">✿</span><div><h1>Photo Jigsaw</h1><p>Make a little time for the pieces.</p></div></div><button id="new-toggle" class="primary">＋ New puzzle</button></header>
@@ -18,7 +18,7 @@
 </section>
 <section id="saved-section" class="library panel" aria-label="Saved puzzles">
  <div class="section-heading"><div><span class="eyebrow">YOUR COLLECTION</span><h2>Saved puzzles <span id="saved-count" class="muted"></span></h2></div><label class="button outline small" for="import">Add photo / import</label><input class="visually-hidden" id="import" type="file" accept="image/*,.heic,.heif,.jigsaw,.json,application/json"></div>
- <p class="import-help">Pick a photo from your gallery or a saved .jigsaw puzzle file.</p><div id="library" class="library-list"></div>
+ <p class="import-help">Pick a photo (including HEIC) from your gallery or a saved .jigsaw puzzle file.</p><div id="library" class="library-list"></div>
 </section>
 <section id="game" class="game" hidden>
  <div class="game-title"><div><span class="eyebrow">IN PLAY</span><h2 id="puzzle-name"></h2></div><div class="game-actions"><button class="outline small" id="collection">Puzzles</button><button class="outline small" id="replay-open">Replay</button><button class="outline small" id="actions">Manage ▾</button></div></div>
@@ -32,7 +32,7 @@
 </section>
 <p id="message" role="status" aria-live="polite" hidden></p>
 </main>
-<footer>Photo Jigsaw · v1.2.2 · Local-first, no account required.</footer>
+<footer>Photo Jigsaw · v1.2.3 · Local-first, no account required.</footer>
 <dialog id="replay-dialog" aria-labelledby="replay-title">
  <div class="section-heading"><div><span class="eyebrow">MOVE HISTORY</span><h2 id="replay-title">Watch your solve</h2></div><button id="replay-close" class="quiet" aria-label="Close replay">×</button></div>
  <label for="replay-solve">Solve to replay</label><select id="replay-solve"></select>

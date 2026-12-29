@@ -1,4 +1,4 @@
-# Photo Jigsaw — release 1.2
+# Photo Jigsaw — release 1.2.1
 
 A static browser jigsaw app with complementary Bézier tabs and slots, five piece counts (12, 24, 48, 250, 500), local IndexedDB saves, deterministic shuffle, and timestamped move history.
 
@@ -6,6 +6,7 @@ A static browser jigsaw app with complementary Bézier tabs and slots, five piec
 No runtime dependencies. Use a secure origin (HTTPS or localhost): `npm run build`, then `python -m http.server 8000 --directory dist`. Visit http://localhost:8000. **Do not open index.html using file://** because browser modules/storage need an origin.
 
 ## Publish to GitHub Pages
+Bump the asset version queries in index.html and app.mjs for each release so an updated page cannot reuse stale JS/CSS. Refresh the page to load the new HTML.
 Create a new public repository under the owner's account, e.g. `photo-jigsaw`. Put the seven deployable files from `dist/` at the repository root (including the empty `.nojekyll` file), or publish the repository root source files with the same names. In Settings → Pages select Deploy from a branch → main → / (root). Once GitHub reports successful deployment, verify the displayed github.io URL in an unsigned-in browser. No photos from the user's device should be committed.
 
 ## Design

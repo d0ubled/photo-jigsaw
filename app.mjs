@@ -1,5 +1,5 @@
-import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces} from './engine.mjs';
-import * as db from './db.mjs';
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces} from './engine.mjs?v=1.2.1';
+import * as db from './db.mjs?v=1.2.1';
 const $=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
 const MAX_INPUT=30*1024*1024,MAX_EXPORT=20*1024*1024;

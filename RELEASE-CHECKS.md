@@ -85,3 +85,7 @@ let failed=false;
 try{const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});try{await scenario(browser,devices['Pixel 7'],'android-chromium')}finally{await browser.close()}}catch(e){console.error(e);failed=true}
 try{const browser=await webkit.launch();try{await scenario(browser,devices['iPhone 13'],'iphone-webkit')}finally{await browser.close()}}catch(e){console.error('WebKit unavailable or test failed:',e.message)}
 server.close();if(failed)process.exitCode=1;
+
+## v1.2.1 cache compatibility patch
+
+Live v1.2 HTML loaded in an existing browser while its unversioned script was still cached from v1.0. Added versioned CSS, app and module URLs so a refreshed HTML document loads matching assets without clearing IndexedDB. No schema changes.

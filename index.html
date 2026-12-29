@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#173a34"><title>Photo Jigsaw</title>
-<link rel="stylesheet" href="./style.css?v=1.2.1"><script type="module" src="./app.mjs?v=1.2.1"></script>
+<link rel="stylesheet" href="./style.css?v=1.2.2"><script type="module" src="./app.mjs?v=1.2.2"></script>
 </head>
 <body>
 <header class="mast"><div class="brand"><span class="mark" aria-hidden="true">✿</span><div><h1>Photo Jigsaw</h1><p>Make a little time for the pieces.</p></div></div><button id="new-toggle" class="primary">＋ New puzzle</button></header>
@@ -11,14 +11,14 @@
 <section id="create" class="panel create" aria-label="Create a puzzle">
  <div class="section-heading"><div><span class="eyebrow">THE WORKSHOP</span><h2>Turn a picture into a puzzle</h2></div><button id="close-create" class="quiet" aria-label="Close create panel">×</button></div>
  <fieldset><legend>Choose a challenge</legend><div class="choices"><label><input type="radio" name="difficulty" value="12" checked><span><b>12</b> pieces<br><small>Quick</small></span></label><label><input type="radio" name="difficulty" value="24"><span><b>24</b> pieces<br><small>Classic</small></span></label><label><input type="radio" name="difficulty" value="48"><span><b>48</b> pieces<br><small>Tricky</small></span></label><label><input type="radio" name="difficulty" value="250"><span><b>250</b> pieces<br><small>Expert</small></span></label><label><input type="radio" name="difficulty" value="500"><span><b>500</b> pieces<br><small>Marathon</small></span></label></div></fieldset>
- <div class="create-actions"><button id="demo" class="primary">Try the demo</button><label class="button outline" for="upload">Upload photo</label><input class="visually-hidden" id="upload" type="file" accept="image/*"></div>
+ <div class="create-actions"><button id="demo" class="primary">Try the demo</button><label class="button outline" for="upload">Upload photo</label><input class="visually-hidden" id="upload" type="file" accept="image/*,.heic,.heif"></div>
  <form id="url-form"><label for="image-url">Or paste a direct public image URL</label><div class="url-row"><input id="image-url" type="url" placeholder="https://…/photo.jpg" required><button class="outline" type="submit">Create</button></div></form>
  <details><summary>Using Google Photos or Apple Photos?</summary><p>Open the share page, download the image to your device (or save it to Photos/Files), then choose <strong>Upload photo</strong>. Share pages are not direct image URLs. Public URLs must return an image and allow cross-origin access.</p></details>
  <div class="privacy">🔒 Uploaded photos stay on this device unless you export them. Images are cropped to a 4:3 puzzle.</div>
 </section>
 <section id="saved-section" class="library panel" aria-label="Saved puzzles">
- <div class="section-heading"><div><span class="eyebrow">YOUR COLLECTION</span><h2>Saved puzzles <span id="saved-count" class="muted"></span></h2></div><label class="button outline small" for="import">Import file</label><input class="visually-hidden" id="import" type="file" accept=".jigsaw,application/json"></div>
- <div id="library" class="library-list"></div>
+ <div class="section-heading"><div><span class="eyebrow">YOUR COLLECTION</span><h2>Saved puzzles <span id="saved-count" class="muted"></span></h2></div><label class="button outline small" for="import">Add photo / import</label><input class="visually-hidden" id="import" type="file" accept="image/*,.heic,.heif,.jigsaw,.json,application/json"></div>
+ <p class="import-help">Pick a photo from your gallery or a saved .jigsaw puzzle file.</p><div id="library" class="library-list"></div>
 </section>
 <section id="game" class="game" hidden>
  <div class="game-title"><div><span class="eyebrow">IN PLAY</span><h2 id="puzzle-name"></h2></div><div class="game-actions"><button class="outline small" id="collection">Puzzles</button><button class="outline small" id="replay-open">Replay</button><button class="outline small" id="actions">Manage ▾</button></div></div>
@@ -32,7 +32,7 @@
 </section>
 <p id="message" role="status" aria-live="polite" hidden></p>
 </main>
-<footer>Photo Jigsaw · v1.2.1 · Local-first, no account required.</footer>
+<footer>Photo Jigsaw · v1.2.2 · Local-first, no account required.</footer>
 <dialog id="replay-dialog" aria-labelledby="replay-title">
  <div class="section-heading"><div><span class="eyebrow">MOVE HISTORY</span><h2 id="replay-title">Watch your solve</h2></div><button id="replay-close" class="quiet" aria-label="Close replay">×</button></div>
  <label for="replay-solve">Solve to replay</label><select id="replay-solve"></select>
@@ -42,6 +42,7 @@
  <div class="replay-controls"><button id="replay-prev" class="outline" aria-label="Previous move">‹</button><button id="replay-play" class="primary">Play</button><button id="replay-next" class="outline" aria-label="Next move">›</button><label class="speed-label">Speed <select id="replay-speed" aria-label="Playback speed"><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
  <p class="replay-note">Idle time is shortened. Replay never changes your saved progress.</p>
 </dialog>
+<dialog id="photo-dialog" aria-labelledby="photo-dialog-title"><form method="dialog"><h2 id="photo-dialog-title">Make a puzzle from your photo</h2><p id="selected-photo-name"></p><label for="photo-count">Number of pieces</label><select id="photo-count"><option value="12">12 pieces · Quick</option><option value="24">24 pieces · Classic</option><option value="48">48 pieces · Tricky</option><option value="250">250 pieces · Expert</option><option value="500">500 pieces · Marathon</option></select><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button value="create" class="primary">Create puzzle</button></div></form></dialog>
 <dialog id="export-dialog"><form method="dialog"><h2>Export puzzle</h2><p>A puzzle file includes the image and shuffle. Anyone with the file can import it.</p><label class="check"><input id="include-progress" type="checkbox" checked> Include progress and move history</label><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button value="export" class="primary">Download file</button></div></form></dialog>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="dialog-actions"><button value="cancel" class="outline">Cancel</button><button id="confirm-button" value="yes" class="primary">Confirm</button></div></form></dialog>
 <dialog id="rename-dialog"><form method="dialog"><h2>Rename puzzle</h2><label for="new-name">Name</label><input id="new-name" maxlength="80" required><div class="dialog-actions"><button value="cancel" formnovalidate class="outline">Cancel</button><button value="yes" class="primary">Save name</button></div></form></dialog>

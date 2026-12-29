@@ -89,3 +89,9 @@ server.close();if(failed)process.exitCode=1;
 ## v1.2.1 cache compatibility patch
 
 Live v1.2 HTML loaded in an existing browser while its unversioned script was still cached from v1.0. Added versioned CSS, app and module URLs so a refreshed HTML document loads matching assets without clearing IndexedDB. No schema changes.
+
+## v1.2.2 photo import fix (2026-12-28)
+
+- PASS: 15 Node tests, including JPEG/PNG/WebP/HEIC/AVIF identification, absent or generic Android-style MIME, .jigsaw/JSON backup detection, and unsupported-file routing.
+- PASS in 390×844 Chromium preview using synthetic photos: a real JPEG with no extension and application/octet-stream reached the new photo difficulty dialog when selected via the import input, created and persisted 48 pieces; normal JPG with blank MIME also worked through Upload photo. An existing-format .jigsaw backup with generic MIME restored 1/24 and Replay. Unsupported file and synthetic undecodable HEIC showed specific actionable messages without altering the saved puzzle. Reload and switch verified both imported puzzle and photo.
+- No actual Samsung device or family photo tested. Native Android Gallery picker and valid HEIC decoding remain device/browser-dependent. Temporary QA fixtures not deployed.

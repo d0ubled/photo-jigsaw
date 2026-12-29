@@ -41,3 +41,7 @@
 /* Dense outlines remain fine and readable instead of growing with the zoom. */
 #board.large .slot,#board.zoomed .slot{stroke:#a4b3a4;stroke-width:.8;stroke-dasharray:none;vector-effect:non-scaling-stroke}
 #board.large .placed,#board.zoomed .placed{stroke-width:.6;vector-effect:non-scaling-stroke}
+
+.import-help{font-size:.8rem;color:var(--muted);margin:.25rem 0 .5rem}
+#photo-count{display:block;width:100%;font:inherit;min-height:44px;border:1px solid #a6b6aa;border-radius:.55rem;padding:.5rem;color:#183b35;background:#fff;margin:.35rem 0}
+#selected-photo-name{overflow-wrap:anywhere;color:var(--muted)}

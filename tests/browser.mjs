@@ -79,6 +79,15 @@ async function scenario(browser,device,label){
   await page.locator('#replay-open').tap();await page.locator('#replay-seek').press('End');assert.equal(await page.locator('#replay-board .placed').count(),1);
   await page.locator('#replay-close').tap();
  }
+ // Android file picker regression: a JPEG with no extension and generic MIME
+ // is still a photo, rather than an invalid JSON puzzle backup.
+ const syntheticJPEG=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=320;c.height=240;const ctx=c.getContext('2d');ctx.fillStyle='#db9c52';ctx.fillRect(0,0,320,240);return c.toDataURL('image/jpeg').split(',')[1]});
+ await page.locator('#import').setInputFiles({name:'camera-photo',mimeType:'application/octet-stream',buffer:Buffer.from(syntheticJPEG,'base64')});
+ await page.locator('#photo-dialog').waitFor();await page.locator('#photo-count').selectOption('48');await page.locator('#photo-dialog button[value=create]').tap();
+ await page.waitForFunction(()=>document.querySelector('#puzzle-name').textContent==='camera-photo');await waitSaved(page);assert.equal(await page.locator('#progress-label').textContent(),'0 of 48 pieces');
+ await page.reload();await waitSaved(page);assert.equal(await page.locator('#puzzle-name').textContent(),'camera-photo');
+ await page.locator('#import').setInputFiles({name:'camera.HEIC',mimeType:'application/octet-stream',buffer:Buffer.from('0000ftypheic0000mif1')});
+ await page.waitForFunction(()=>document.querySelector('#message').textContent.includes('HEIC/HEIF'));assert.equal(await page.locator('#progress-label').textContent(),'0 of 48 pieces');
  assert.deepEqual(errors,[]);await fresh.close();await context.close();console.log(label+': demo, touch tap, mouse drag, upload, paging, independent resume, log, rename, export/import, restart, delete, fresh share PASS');
 }
 let failed=false;

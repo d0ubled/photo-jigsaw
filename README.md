@@ -1,4 +1,4 @@
-# Photo Jigsaw — release 1.2.1
+# Photo Jigsaw — release 1.2.2
 
 A static browser jigsaw app with complementary Bézier tabs and slots, five piece counts (12, 24, 48, 250, 500), local IndexedDB saves, deterministic shuffle, and timestamped move history.
 
@@ -10,7 +10,7 @@ Bump the asset version queries in index.html and app.mjs for each release so an 
 Create a new public repository under the owner's account, e.g. `photo-jigsaw`. Put the seven deployable files from `dist/` at the repository root (including the empty `.nojekyll` file), or publish the repository root source files with the same names. In Settings → Pages select Deploy from a branch → main → / (root). Once GitHub reports successful deployment, verify the displayed github.io URL in an unsigned-in browser. No photos from the user's device should be committed.
 
 ## Design
-- Photos are center-cropped to 4:3 and normalized to 1440×1080 JPEG locally. Unsupported HEIC or other formats should be converted to JPEG on the device.
+- Photos are center-cropped to 4:3 and normalized to 1440×1080 JPEG locally. Either Upload photo or Add photo / import can open a photo. Files with generic or missing MIME types are recognized by their bytes or extension. The latter picker can also restore .jigsaw backups. HEIC/HEIF decoding depends on the browser; when unsupported, save a JPEG copy or use a screenshot.
 - Public HTTPS image URLs must directly serve an image and permit cross-origin access; expiry/removal can break future shares. Google Photos and iCloud share pages aren't direct images: download the photo, then upload it. The app never sends uploaded photos to servers.
 - IndexedDB stores each individual puzzle's image, seed, initial tray, current solve, and archived prior solves. The most recent active puzzle ID is stored in localStorage. Browser data clearing, storage eviction, and private browsing can remove saved puzzles; export backups.
 - Every committed placement is appended in chronological order: `seq`, wall-clock `at` (epoch milliseconds), `elapsedMs` from solve start, stable row-major `pieceId`, `from`, `to.slot`, and input method. Invalid drops are not committed. The replay player regenerates geometry from the count and seed and applies the log in sequence. It supports current and archived solves, play/pause, step, seek, speed and compressed idle gaps; original elapsed time remains visible. Replay never changes progress. Restart keeps the same seed and archives the previous solve. The share link encodes public-image URL, count, and seed, never private photo or progress. Import makes an independent copy.

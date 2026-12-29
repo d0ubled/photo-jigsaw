@@ -88,3 +88,29 @@ export function publicURL(value){
  if(url.hostname==='localhost'||url.hostname.endsWith('.local')||/^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\.|^\[/.test(url.hostname))throw Error("Use a public image URL, not a local or private network address.");
  return url.href;
 }
+
+// Android file pickers sometimes return images with missing or generic MIME types.
+// Prefer recognizable bytes; fall back to the declared photo type or filename.
+export function classifyFile(bytes,name='',declared=''){
+ const b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),mime=String(declared).toLowerCase().split(';')[0],ext=String(name).toLowerCase().split('.').pop();
+ const ascii=(start,end)=>String.fromCharCode(...b.slice(start,end));
+ let image='';
+ if(b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)image='image/jpeg';
+ else if(b[0]===137&&ascii(1,4)==='PNG'&&b[4]===13&&b[5]===10&&b[6]===26&&b[7]===10)image='image/png';
+ else if(ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP')image='image/webp';
+ else if(['GIF87a','GIF89a'].includes(ascii(0,6)))image='image/gif';
+ else if(ascii(0,2)==='BM')image='image/bmp';
+ else if(ascii(4,8)==='ftyp'){
+  const brands=ascii(8,Math.min(b.length,80));
+  if(/avif|avis/.test(brands))image='image/avif';
+  else if(/heic|heix|hevc|hevx|heim|heis|mif1|msf1/.test(brands))image='image/heic';
+ }else if((b[0]===73&&b[1]===73&&b[2]===42&&b[3]===0)||(b[0]===77&&b[1]===77&&b[2]===0&&b[3]===42))image='image/tiff';
+ if(image)return {kind:'photo',mime:image};
+ const first=new TextDecoder().decode(b).replace(/^﻿/,'').trimStart();
+ if(first.startsWith('{')||ext==='jigsaw'||ext==='json'||mime==='application/json')return {kind:'puzzle'};
+ if(/^image\//.test(mime))return {kind:'photo',mime};
+ const extensions={jpg:'image/jpeg',jpeg:'image/jpeg',jfif:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',svg:'image/svg+xml',avif:'image/avif',heic:'image/heic',heif:'image/heif',tif:'image/tiff',tiff:'image/tiff'};
+ if(Object.hasOwn(extensions,ext))return {kind:'photo',mime:extensions[ext]};
+ if(/^(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(first))return {kind:'photo',mime:'image/svg+xml'};
+ return {kind:'unknown'};
+}

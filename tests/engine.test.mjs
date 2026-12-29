@@ -38,3 +38,18 @@ test('large puzzle edge filters and complete replay keep all stable IDs',()=>{
   assert.deepEqual(parseShare(shareHash('https://example.com/photo.jpg',n,22)),{image:'https://example.com/photo.jpg',count:n,seed:22});
  }
 });
+
+test('Android photo selection distinguishes image signatures from puzzle backups',async()=>{
+ const {classifyFile}=await import('../engine.mjs');
+ const bytes=s=>new TextEncoder().encode(s);
+ assert.deepEqual(classifyFile(new Uint8Array([255,216,255,224]),'image','application/octet-stream'),{kind:'photo',mime:'image/jpeg'});
+ assert.deepEqual(classifyFile(new Uint8Array([137,80,78,71,13,10,26,10]),'photo.png',''),{kind:'photo',mime:'image/png'});
+ assert.deepEqual(classifyFile(bytes('RIFF0000WEBP'),'untitled',''),{kind:'photo',mime:'image/webp'});
+ assert.deepEqual(classifyFile(bytes('0000ftypheic0000mif1'),'photo',''),{kind:'photo',mime:'image/heic'});
+ assert.deepEqual(classifyFile(bytes('0000ftypavif0000mif1'),'photo',''),{kind:'photo',mime:'image/avif'});
+ assert.deepEqual(classifyFile(bytes('data'),'photo.HEIF','application/octet-stream'),{kind:'photo',mime:'image/heif'});
+ assert.deepEqual(classifyFile(bytes('data'),'photo.JPG',''),{kind:'photo',mime:'image/jpeg'});
+ assert.deepEqual(classifyFile(bytes('  {"format":"photo-jigsaw"}'),'untitled','application/octet-stream'),{kind:'puzzle'});
+ assert.deepEqual(classifyFile(bytes('bad JSON'),'archive.jigsaw',''),{kind:'puzzle'});
+ assert.deepEqual(classifyFile(bytes('hello'),'notes.txt','text/plain'),{kind:'unknown'});
+});

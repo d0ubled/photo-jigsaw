@@ -1,5 +1,5 @@
-import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces} from './engine.mjs?v=1.2.1';
-import * as db from './db.mjs?v=1.2.1';
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces,classifyFile} from './engine.mjs?v=1.2.2';
+import * as db from './db.mjs?v=1.2.2';
 const $=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
 const MAX_INPUT=30*1024*1024,MAX_EXPORT=20*1024*1024;
@@ -165,10 +165,12 @@ $('collection').onclick=()=>$('saved-section').scrollIntoView({block:'start',beh
 $('actions').onclick=()=>$('manage').hidden=!$('manage').hidden;
 $('new-toggle').onclick=()=>{$('create').hidden=false;$('create').scrollIntoView({behavior:'smooth',block:'start'})};
 $('close-create').onclick=()=>{$('create').hidden=true};
-function decode(blob){return new Promise((resolve,reject)=>{const img=new Image(),u=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(u);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(u);reject(Error('Unable to decode this image. Try a JPG, PNG, or WebP photo.'))};img.src=u})}
+function decode(blob){return new Promise((resolve,reject)=>{const img=new Image(),u=URL.createObjectURL(blob);img.onload=()=>{URL.revokeObjectURL(u);resolve(img)};img.onerror=()=>{URL.revokeObjectURL(u);const highEfficiency=/heic|heif/.test(blob.type);reject(Error(highEfficiency?'This browser could not open the HEIC/HEIF photo. In Gallery, save a JPEG copy if available, or take a screenshot of the photo and choose that instead.':'This photo could not be opened. Try a JPG, PNG or WebP file, or a screenshot of the photo.'))};img.src=u})}
 async function normalize(blob){
  if(!blob||blob.size>MAX_INPUT)throw Error('Choose an image smaller than 30 MB.');
- if(!/^image\//.test(blob.type))throw Error('This file is not a supported image.');
+ const kind=classifyFile(new Uint8Array(await blob.slice(0,512).arrayBuffer()),blob.name||'',blob.type);
+ if(kind.kind!=='photo')throw Error('Choose a photo (JPG, PNG, WebP) or a saved .jigsaw puzzle file.');
+ if(blob.type!==kind.mime)blob=blob.slice(0,blob.size,kind.mime);
  const img=await decode(blob),w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)throw Error('Invalid image dimensions.');
  const c=document.createElement('canvas');c.width=1440;c.height=1080;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
  const s=Math.max(c.width/w,c.height/h),dw=w*s,dh=h*s;ctx.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);
@@ -190,7 +192,23 @@ async function add(photo,name,count,source=null,s=seed(),solve=null,history=[]){
 }
 async function createTask(fn){if(busy)return;setBusy(true);try{await fn()}catch(e){notice(e.message||String(e),true)}finally{setBusy(false)}}
 $('demo').onclick=()=>createTask(async()=>{const b=await (await fetch('./demo.svg')).blob();await add(await normalize(b),'Coastal afternoon',choice())});
-$('upload').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)createTask(async()=>add(await normalize(f),f.name.replace(/\.[^.]+$/,''),choice()))};
+$('upload').onchange=e=>selectedFile(e,false);
+function choosePhotoCount(name){
+ const d=$('photo-dialog');$('selected-photo-name').textContent=name;$('photo-count').value=String(choice());d.returnValue='';
+ return new Promise(resolve=>{d.addEventListener('close',()=>resolve(d.returnValue==='create'?Number($('photo-count').value):null),{once:true});d.showModal()});
+}
+function selectedFile(e,askCount){
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ createTask(async()=>{
+  const kind=classifyFile(new Uint8Array(await f.slice(0,512).arrayBuffer()),f.name,f.type);
+  if(kind.kind==='photo'){
+   const name=f.name.replace(/\.[^.]+$/,'')||'My photo';
+   const photo=await normalize(f),count=askCount?await choosePhotoCount(name):choice();
+   if(count!==null)await add(photo,name,count);
+  }else if(kind.kind==='puzzle'){await importPuzzle(f)}
+  else throw Error('This file is not a photo or a Photo Jigsaw backup. Choose a JPG, PNG, WebP, or .jigsaw file.');
+ });
+}
 $('url-form').onsubmit=e=>{e.preventDefault();createTask(async()=>{const u=publicURL($('image-url').value);await add(await fetchPhoto(u),'Public image puzzle',choice(),u);$('image-url').value='';})};
 function ask(title,desc,button){$('confirm-title').textContent=title;$('confirm-text').textContent=desc;$('confirm-button').textContent=button;const d=$('confirm-dialog');d.returnValue='';return new Promise(resolve=>{d.addEventListener('close',()=>resolve(d.returnValue==='yes'),{once:true});d.showModal()})}
 $('rename').onclick=()=>{const p=active,d=$('rename-dialog');$('new-name').value=p.name;d.returnValue='';d.addEventListener('close',async()=>{if(d.returnValue==='yes'){p.name=nameOf($('new-name').value);p.updatedAt=Date.now();if(active===p)$('puzzle-name').textContent=p.name;library();await write(p).catch(()=>{})}},{once:true});d.showModal()};
@@ -205,13 +223,14 @@ $('export').onclick=()=>{const p=active,d=$('export-dialog');d.returnValue='';d.
  if(include){out.solve=p.solve;out.history=p.history}
  const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=p.name.replace(/[^a-z0-9 _-]/gi,'_')+'.jigsaw';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);notice('Puzzle export downloaded.');
  })},{once:true});d.showModal()};
-$('import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;createTask(async()=>{
- if(f.size>MAX_EXPORT)throw Error('Puzzle file is too large.');let p;try{p=JSON.parse(await f.text())}catch{throw Error('Invalid puzzle file.')}
- if(p?.format!=='photo-jigsaw'||p.version!==VERSION||!SIZES[p.count]||!validSeed(p.seed)||typeof p.photo!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo))throw Error('Unsupported or invalid puzzle file.');
+$('import').onchange=e=>selectedFile(e,true);
+async function importPuzzle(f){
+ if(f.size>MAX_EXPORT)throw Error('Puzzle file is too large.');let p;try{p=JSON.parse(await f.text())}catch{throw Error('This backup file could not be read. Choose a .jigsaw file previously exported by Photo Jigsaw.')}
+ if(p?.format!=='photo-jigsaw'||p.version!==VERSION||!SIZES[p.count]||!validSeed(p.seed)||typeof p.photo!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo))throw Error('This is not a valid Photo Jigsaw backup. Select a photo or a .jigsaw file exported by this app.');
  const photo=await (await fetch(p.photo)).blob(),img=await decode(photo);if(img.naturalWidth!==1440||img.naturalHeight!==1080)throw Error('Invalid puzzle image dimensions.');
  let solve=null,history=[];if(p.solve!==undefined){solve=validateSolve(p.solve,p.count);if(solve.seed!==p.seed)throw Error('Puzzle seed does not match progress.');if(p.history!==undefined){if(!Array.isArray(p.history)||p.history.length>1000)throw Error('Invalid archived solves.');history=p.history.map(s=>validateSolve(s,p.count));if(history.some(s=>s.seed!==p.seed))throw Error('Archived solve does not match puzzle.');}}
  const source=p.publicImage?publicURL(p.publicImage):null;await add(photo,nameOf(p.name),p.count,source,p.seed,solve,history);
- })};
+}
 async function init(){
  try{puzzles=await db.all();library();let id;try{id=localStorage.getItem('photo-jigsaw-active')}catch{}const p=puzzles.find(q=>q.id===id)||puzzles[0];if(p)open(p,matchMedia('(max-width:650px)').matches);
  }catch(e){storageOK=false;notice('Local storage could not be opened. Check your browser settings before creating puzzles.',true)}

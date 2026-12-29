@@ -24,3 +24,20 @@
 .speed-label{display:flex;gap:.35rem;align-items:center;font-size:.82rem}
 .replay-note{font-size:.76rem;color:var(--muted);margin:.6rem 0 0}
 @media(max-width:390px){.game-actions{max-width:57%}.game-actions button{min-height:44px}}
+
+/* Fit-or-zoom board keeps the tray reachable while panning a large puzzle. */
+.zoom-tools{display:flex;justify-content:flex-end;gap:.35rem;align-items:center;margin:0 0 .35rem}
+.zoom-tools button{min-width:44px}.zoom-tools span{min-width:3.6rem;text-align:center;color:var(--muted);font-size:.78rem}
+.zoom-hint{font-size:.75rem;color:var(--muted);margin:0 0 .35rem}
+#board.zoomed{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
+#board.zoomed svg{max-width:none;max-height:none;touch-action:pan-x pan-y}
+.tray-filter{display:flex;align-items:center;gap:.4rem;margin:0 0 .4rem;font-size:.8rem}
+.tray-filter select,#page-jump{font:inherit;min-height:44px;border:1px solid #a6b6aa;border-radius:.55rem;padding:.35rem;color:#183b35;background:#fff}
+.tray-filter span{margin-left:auto;color:var(--muted)}
+.empty-tray{grid-column:1/-1;font-size:.85rem;padding:.5rem;color:var(--muted)}
+#replay-dialog{max-height:94vh;max-height:94dvh}
+@media(max-width:650px){.zoom-tools{gap:.25rem}.zoom-tools button{min-height:44px}.zoom-hint{font-size:.71rem}}
+
+/* Dense outlines remain fine and readable instead of growing with the zoom. */
+#board.large .slot,#board.zoomed .slot{stroke:#a4b3a4;stroke-width:.8;stroke-dasharray:none;vector-effect:non-scaling-stroke}
+#board.large .placed,#board.zoomed .placed{stroke-width:.6;vector-effect:non-scaling-stroke}

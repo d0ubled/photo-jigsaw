@@ -1,5 +1,5 @@
 export const VERSION=1;
-export const SIZES={12:[4,3],24:[6,4],48:[8,6]};
+export const SIZES={12:[4,3],24:[6,4],48:[8,6],250:[25,10],500:[25,20]};
 export const WIDTH=960,HEIGHT=720;
 export function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296}}
 export function shuffle(n,seed){const a=Array.from({length:n},(_,i)=>i);const r=rng(seed^0x9e3779b9);for(let i=n-1;i>0;i--){let j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -31,6 +31,14 @@ export function geometry(n,s){
     edge(x,y+h,0,-h,col===0?0:-vertical[row][col-1])+' Z';
   return {id,x,y,w,h,d,cx:x+w/2,cy:y+h/2};
  });
+}
+export function isEdgePiece(n,id){
+ const [cols,rows]=SIZES[n];const row=Math.floor(id/cols),col=id%cols;
+ return row===0||row===rows-1||col===0||col===cols-1;
+}
+export function availablePieces(solve,n,filter='all'){
+ const placed=new Set(solve.placed);
+ return solve.initialTray.filter(id=>!placed.has(id)&&(filter==='all'||isEdgePiece(n,id)===(filter==='edge')));
 }
 export function newSolve(n,s,now=Date.now()){
  return {startedAt:now,seed:s,initialTray:shuffle(n,s),moves:[],placed:[]};

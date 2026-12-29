@@ -1,6 +1,6 @@
-# Photo Jigsaw — release 1.1
+# Photo Jigsaw — release 1.2
 
-A static browser jigsaw app with complementary Bézier tabs and slots, three piece counts (12, 24, 48), local IndexedDB saves, deterministic shuffle, and timestamped move history.
+A static browser jigsaw app with complementary Bézier tabs and slots, five piece counts (12, 24, 48, 250, 500), local IndexedDB saves, deterministic shuffle, and timestamped move history.
 
 ## Run locally
 No runtime dependencies. Use a secure origin (HTTPS or localhost): `npm run build`, then `python -m http.server 8000 --directory dist`. Visit http://localhost:8000. **Do not open index.html using file://** because browser modules/storage need an origin.
@@ -13,7 +13,7 @@ Create a new public repository under the owner's account, e.g. `photo-jigsaw`. P
 - Public HTTPS image URLs must directly serve an image and permit cross-origin access; expiry/removal can break future shares. Google Photos and iCloud share pages aren't direct images: download the photo, then upload it. The app never sends uploaded photos to servers.
 - IndexedDB stores each individual puzzle's image, seed, initial tray, current solve, and archived prior solves. The most recent active puzzle ID is stored in localStorage. Browser data clearing, storage eviction, and private browsing can remove saved puzzles; export backups.
 - Every committed placement is appended in chronological order: `seq`, wall-clock `at` (epoch milliseconds), `elapsedMs` from solve start, stable row-major `pieceId`, `from`, `to.slot`, and input method. Invalid drops are not committed. The replay player regenerates geometry from the count and seed and applies the log in sequence. It supports current and archived solves, play/pause, step, seek, speed and compressed idle gaps; original elapsed time remains visible. Replay never changes progress. Restart keeps the same seed and archives the previous solve. The share link encodes public-image URL, count, and seed, never private photo or progress. Import makes an independent copy.
-- Piece rotation and 250/500-piece modes are explicitly deferred until the board and tray support comfortable zoom and navigation.
+- Large puzzles use 25×10 (250 pieces) or 25×20 (500 pieces) grids. Zoom up to 4× and scroll the board; filter edge or interior pieces and jump directly to a tray page. Piece rotation remains deferred.
 
 ## Tests
 `npm test` (Node test runner), `npm run build`. Browser scenario: install Playwright in a suitable test environment (`npm install --no-save playwright`, `npx playwright install chromium webkit`), then `npm run test:browser`. Set `CHROMIUM_PATH` only for an existing system Chromium; otherwise the script uses Playwright's browser. The remote-image browser test uses a controlled intercepted image response; a separate live direct image URL check is needed after deployment.

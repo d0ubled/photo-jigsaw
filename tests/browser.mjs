@@ -63,6 +63,22 @@ async function scenario(browser,device,label){
  const fresh=await browser.newContext(device);await fresh.route(external,r=>r.fulfill({status:200,contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:require('node:fs').readFileSync('dist/demo.svg')}));
  const page2=await fresh.newPage();await page2.goto(url);await page2.waitForFunction(()=>document.getElementById('progress-label').textContent==='0 of 24 pieces');await waitSaved(page2);
  const opened=(await getDB(page2))[0];assert.equal(opened.count,24);assert.deepEqual(opened.solve.initialTray,shared.solve.initialTray);assert.equal(opened.solve.moves.length,0);
+ // Large mode: filter edge pieces, jump pages, place and save both puzzles.
+ for(const count of [250,500]){
+  await page.locator('#new-toggle').tap();await page.locator('input[value="'+count+'"] + span').tap();
+  await page.locator('#demo').tap();await page.waitForFunction(n=>document.querySelector('#progress-label').textContent===`0 of ${n} pieces`,count);await waitSaved(page);
+  assert.equal(await page.locator('#board .slot').count(),count);
+  await page.locator('#tray-filter').selectOption('edge');assert.equal(await page.locator('#filtered-count').textContent(),count===250?'66 shown':'86 shown');
+  await page.locator('#page-jump').selectOption('3');assert.equal(await page.locator('#page-jump').inputValue(),'3');
+  await page.locator('#zoom-in').tap();await page.locator('#zoom-in').tap();await page.locator('#zoom-in').tap();
+  assert.equal(await page.locator('#zoom-level').textContent(),'400%');
+  assert(await page.locator('#board').evaluate(e=>e.scrollWidth>e.clientWidth&&e.scrollHeight>e.clientHeight));
+  await page.locator('#zoom-fit').tap();assert.equal(await page.locator('#zoom-level').textContent(),'100%');
+  const large=await tapPlacement(page,count);assert.equal(large.solve.moves.length,1);
+  await page.reload();await waitSaved(page);assert.equal(await page.locator('#progress-label').textContent(),`1 of ${count} pieces`);
+  await page.locator('#replay-open').tap();await page.locator('#replay-seek').press('End');assert.equal(await page.locator('#replay-board .placed').count(),1);
+  await page.locator('#replay-close').tap();
+ }
  assert.deepEqual(errors,[]);await fresh.close();await context.close();console.log(label+': demo, touch tap, mouse drag, upload, paging, independent resume, log, rename, export/import, restart, delete, fresh share PASS');
 }
 let failed=false;

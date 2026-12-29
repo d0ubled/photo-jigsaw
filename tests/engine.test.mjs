@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SIZES,geometry,shuffle,newSolve,commit,validateSolve,shareHash,parseShare,publicURL,replayFrame,replayDelay} from '../engine.mjs';
-for(const n of [12,24,48]){
+import {SIZES,geometry,shuffle,newSolve,commit,validateSolve,shareHash,parseShare,publicURL,replayFrame,replayDelay,isEdgePiece,availablePieces} from '../engine.mjs';
+for(const n of [12,24,48,250,500]){
  test(n+' deterministic pieces and tray',()=>{const p=geometry(n,123);assert.equal(p.length,n);assert.deepEqual(geometry(n,123),p);assert.equal(new Set(p.map(x=>x.id)).size,n);assert.equal(new Set(shuffle(n,123)).size,n);assert.deepEqual(shuffle(n,123),shuffle(n,123));assert.notDeepEqual(shuffle(n,123),shuffle(n,456));assert.ok(p.every(x=>x.d.startsWith('M')&&x.d.endsWith('Z')));});
  test(n+' move reconstruction and validation',()=>{const s=newSolve(n,9,100);assert.equal(commit(s,2,n,'tap',200),true);assert.equal(commit(s,2,n,'drag',300),false);assert.equal(commit(s,n,n,'tap',400),false);assert.equal(commit(s,0,n,'drag',150),true);assert.deepEqual(s.moves.map(m=>m.elapsedMs),[100,100]);assert.deepEqual(validateSolve(s,n),s);assert.throws(()=>validateSolve({...s,placed:[0,2]},n));assert.throws(()=>validateSolve({...s,moves:s.moves.map(m=>({...m,seq:0}))},n));});
 }
-test('share URL round trip and safeguards',()=>{const image='https://example.com/a.jpg?size=large&x=1';assert.deepEqual(parseShare(shareHash(image,24,42)),{image,count:24,seed:42});assert.throws(()=>publicURL('http://example.com/a.jpg'));assert.throws(()=>publicURL('https://photos.app.goo.gl/abc'));assert.throws(()=>publicURL('https://www.icloud.com/photos/abc'));assert.throws(()=>publicURL('https://127.0.0.1/a.jpg'));assert.throws(()=>parseShare('#image=https://example.com/x&pieces=250&seed=10&v=1'));});
+test('share URL round trip and safeguards',()=>{const image='https://example.com/a.jpg?size=large&x=1';assert.deepEqual(parseShare(shareHash(image,24,42)),{image,count:24,seed:42});assert.throws(()=>publicURL('http://example.com/a.jpg'));assert.throws(()=>publicURL('https://photos.app.goo.gl/abc'));assert.throws(()=>publicURL('https://www.icloud.com/photos/abc'));assert.throws(()=>publicURL('https://127.0.0.1/a.jpg'));assert.throws(()=>parseShare('#image=https://example.com/x&pieces=999&seed=10&v=1'));});
 
 test('read-only replay reconstructs exact tray and ordered placements, clamps times and seek',()=>{
  const s=newSolve(12,91,100);commit(s,3,12,'tap',100);commit(s,11,12,'drag',100000);commit(s,0,12,'tap',100010);
@@ -23,4 +23,18 @@ test('replay works with archived and exported v1 solves without migration',()=>{
  assert.deepEqual(replayFrame(archived,2).placed,[23,5]);assert.deepEqual(replayFrame(fresh,0).placed,[]);
  assert.equal(replayFrame(archived,2).remaining.length,46);assert.equal(replayFrame(fresh,0).remaining.length,48);
  assert.equal(replayDelay(fresh,0),0);
+});
+
+test('large puzzle edge filters and complete replay keep all stable IDs',()=>{
+ for(const n of [250,500]){
+  const s=newSolve(n,22,0);const [cols,rows]=SIZES[n];const edges=availablePieces(s,n,'edge'),inner=availablePieces(s,n,'inner');
+  assert.equal(edges.length,cols*2+rows*2-4);assert.equal(edges.length+inner.length,n);
+  assert.ok(edges.every(id=>isEdgePiece(n,id)));assert.ok(inner.every(id=>!isEdgePiece(n,id)));
+  assert.deepEqual(availablePieces(s,n),s.initialTray);
+  for(const id of s.initialTray)assert.equal(commit(s,id,n,'tap',id+1000),true);
+  assert.equal(availablePieces(s,n).length,0);assert.equal(availablePieces(s,n,'edge').length,0);
+  assert.deepEqual(validateSolve(s,n),s);assert.deepEqual(replayFrame(s,n).placed,s.placed);
+  assert.equal(replayFrame(s,n).remaining.length,0);
+  assert.deepEqual(parseShare(shareHash('https://example.com/photo.jpg',n,22)),{image:'https://example.com/photo.jpg',count:n,seed:22});
+ }
 });

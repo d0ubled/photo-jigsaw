@@ -1,9 +1,9 @@
-import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay} from './engine.mjs';
+import {VERSION,SIZES,WIDTH,HEIGHT,geometry,newSolve,commit,seed,shareHash,parseShare,publicURL,validateSolve,validSeed,replayFrame,replayDelay,availablePieces} from './engine.mjs';
 import * as db from './db.mjs';
 const $=id=>document.getElementById(id);
 const ns='http://www.w3.org/2000/svg';
 const MAX_INPUT=30*1024*1024,MAX_EXPORT=20*1024*1024;
-let puzzles=[],active=null,pieces=[],selected=null,trayPage=0,drag=null,serial=0,noticeTimer,storageOK=true,busy=false,queue=Promise.resolve(),imageURLs=new Map();
+let puzzles=[],active=null,pieces=[],selected=null,trayPage=0,filter="all",zoom=1,drag=null,serial=0,noticeTimer,storageOK=true,busy=false,queue=Promise.resolve(),imageURLs=new Map();
 const sv=(tag,attrs={})=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
 const nameOf=s=>String(s||'Untitled puzzle').trim().slice(0,80)||'Untitled puzzle';
 const choice=()=>Number(document.querySelector('input[name=difficulty]:checked').value);
@@ -27,7 +27,7 @@ function photoSVG(piece,photo,viewBox){
 }
 function box(piece){const m=Math.min(piece.w,piece.h)*.30;return [piece.x-m,piece.y-m,piece.w+2*m,piece.h+2*m].join(' ')}
 function renderBoard(target,layout,placedIds,photo,highlight=null){
- const svg=sv('svg',{viewBox:`0 0 ${WIDTH} ${HEIGHT}`,role:'img','aria-label':'Puzzle board with target outlines'});
+ const svg=sv('svg',{viewBox:`0 0 ${WIDTH} ${HEIGHT}`,preserveAspectRatio:'none',role:'img','aria-label':'Puzzle board with target outlines'});
  const defs=sv('defs');svg.append(defs);
  const placed=new Set(placedIds);
  // Draw all target outlines first, then snapped image pieces so tabs obscure the adjacent outlines.
@@ -36,12 +36,39 @@ function renderBoard(target,layout,placedIds,photo,highlight=null){
   const clip=sv('clipPath',{id:'board-'+(++serial)});clip.append(sv('path',{d:piece.d}));defs.append(clip);svg.append(sv('image',{href:photo,x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`}),sv('path',{d:piece.d,fill:'none',class:piece.id===highlight?'placed replay-highlight':'placed'}));}
  target.replaceChildren(svg);
 }
-function board(){renderBoard($('board'),pieces,active.solve.placed,objectURL(active))}
+function applyZoom(reset=false){
+ const b=$('board'),svg=b.querySelector('svg');if(!svg)return;
+ const prev=Number(svg.dataset.zoom)||1,centerX=(b.scrollLeft+b.clientWidth/2)/prev,centerY=(b.scrollTop+b.clientHeight/2)/prev;
+ svg.style.width=(zoom*100)+'%';svg.style.height=(zoom*100)+'%';svg.dataset.zoom=zoom;
+ b.classList.toggle('zoomed',zoom>1);
+ if(reset){b.scrollLeft=0;b.scrollTop=0}else{b.scrollLeft=centerX*zoom-b.clientWidth/2;b.scrollTop=centerY*zoom-b.clientHeight/2}
+ $('zoom-level').textContent=(zoom*100)+'%';$('zoom-out').disabled=zoom===1;$('zoom-fit').disabled=zoom===1;$('zoom-in').disabled=zoom===4;
+ $('zoom-hint').hidden=active.count<250&&zoom===1;
+}
+function board(reset=false){
+ const b=$('board'),left=b.scrollLeft,top=b.scrollTop;b.classList.toggle('large',active.count>=250);
+ renderBoard(b,pieces,active.solve.placed,objectURL(active));applyZoom(true);
+ if(!reset){b.scrollLeft=left;b.scrollTop=top}
+}
+$('zoom-in').onclick=()=>{zoom=Math.min(4,zoom+1);applyZoom()};
+$('zoom-out').onclick=()=>{zoom=Math.max(1,zoom-1);applyZoom()};
+$('zoom-fit').onclick=()=>{zoom=1;applyZoom(true)};
+function appendPlaced(id){
+ const svg=$('board').querySelector('svg'),defs=svg.querySelector('defs'),p=pieces[id];
+ const clip=sv('clipPath',{id:'board-'+(++serial)});clip.append(sv('path',{d:p.d}));defs.append(clip);
+ svg.append(sv('image',{href:objectURL(active),x:0,y:0,width:WIDTH,height:HEIGHT,preserveAspectRatio:'none','clip-path':`url(#${clip.id})`}),sv('path',{d:p.d,fill:'none',class:'placed'}));
+}
 function tray(){
  const area=$('tray'),top=area.scrollTop;area.replaceChildren();
- const placed=new Set(active.solve.placed),available=active.solve.initialTray.filter(id=>!placed.has(id));
+ const available=availablePieces(active.solve,active.count,filter);
  const pageSize=12,pages=Math.max(1,Math.ceil(available.length/pageSize));trayPage=Math.min(trayPage,pages-1);
  $('tray-nav').hidden=pages===1;$('tray-prev').disabled=trayPage===0;$('tray-next').disabled=trayPage===pages-1;$('tray-page').textContent=`Page ${trayPage+1} / ${pages}`;
+ $('tray-filter-tools').hidden=active.count<250;$('filtered-count').textContent=`${available.length} shown`;
+ const jump=$('page-jump');jump.hidden=pages<=4;
+ if(!jump.hidden){jump.replaceChildren();for(let i=0;i<pages;i++){const option=document.createElement('option');option.value=i;option.textContent=`${i+1} / ${pages}`;jump.append(option)}jump.value=trayPage;}
+ $('tray-page').hidden=!jump.hidden;
+ if(!available.length&&active.solve.placed.length<active.count){const empty=document.createElement('p');empty.className='empty-tray';empty.textContent='No pieces in this group. Choose All pieces to continue.';area.append(empty)}
+
  for(const id of available.slice(trayPage*pageSize,(trayPage+1)*pageSize)){const p=pieces[id],b=document.createElement('button');b.className='piece';b.dataset.piece=id;b.setAttribute('aria-label',`Select piece ${id+1}`);b.setAttribute('aria-pressed','false');b.append(photoSVG(p,objectURL(active),box(p)));b.addEventListener('pointerdown',e=>begin(e,id,b));b.addEventListener('click',e=>{if(e.detail===0){choose(id);e.preventDefault()}});area.append(b)}
  area.scrollTop=0;if(selected!==null){const b=area.querySelector('[data-piece="'+selected+'"]');if(b){b.classList.add('selected');b.setAttribute('aria-pressed','true')}}
 }
@@ -51,25 +78,28 @@ function stats(){
  $('replay-open').disabled=!n&&!active.history?.some(s=>s.moves.length);
 }
 function open(p,scroll=false){
- cancelDrag();active=p;selected=null;trayPage=0;pieces=geometry(p.count,p.solve.seed);$('game').hidden=false;$('create').hidden=true;$('manage').hidden=true;$('reference').hidden=true;$('preview').setAttribute('aria-pressed','false');$('puzzle-name').textContent=p.name;$('share').disabled=!p.publicImage;$('share').title=p.publicImage?'Share the public image and exact shuffle':'Uploaded photos are private; use Export file instead.';$('reference-image').src=objectURL(p);$('hint').textContent='Choose a piece to begin.';state(storageOK?'Saved locally':'Not saved');board();tray();stats();library();
+ cancelDrag();active=p;selected=null;trayPage=0;filter="all";zoom=1;$('tray-filter').value="all";pieces=geometry(p.count,p.solve.seed);$('game').hidden=false;$('create').hidden=true;$('manage').hidden=true;$('reference').hidden=true;$('preview').setAttribute('aria-pressed','false');$('puzzle-name').textContent=p.name;$('share').disabled=!p.publicImage;$('share').title=p.publicImage?'Share the public image and exact shuffle':'Uploaded photos are private; use Export file instead.';$('reference-image').src=objectURL(p);$('hint').textContent='Choose a piece to begin.';state(storageOK?'Saved locally':'Not saved');board(true);tray();stats();library();
  try{localStorage.setItem('photo-jigsaw-active',p.id)}catch{}
  if(scroll)$('game').scrollIntoView({block:'start',behavior:'instant'});
 }
 $('tray-prev').onclick=()=>{if(trayPage>0){selected=null;trayPage--;tray();$('hint').textContent='Choose a piece to begin.'}};
 $('tray-next').onclick=()=>{selected=null;trayPage++;tray();$('hint').textContent='Choose a piece to begin.'};
+$('page-jump').onchange=e=>{selected=null;trayPage=Number(e.target.value);tray();$('hint').textContent='Choose a piece to begin.'};
+$('tray-filter').onchange=e=>{selected=null;trayPage=0;filter=e.target.value;tray();$('hint').textContent='Choose a piece to begin.'};
+
 function choose(id){
  if(!active||active.solve.placed.includes(id))return;
  selected=selected===id?null:id;
  for(const b of $('tray').children){const yes=Number(b.dataset.piece)===selected;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))}
  $('hint').textContent=selected===null?'Choose a piece to begin.':'Piece selected. Tap its matching spot on the board.';
 }
-function coords(x,y){const r=$('board').querySelector('svg').getBoundingClientRect();return {x:(x-r.left)*WIDTH/r.width,y:(y-r.top)*HEIGHT/r.height,inside:x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}}
+function coords(x,y){const r=$('board').querySelector('svg').getBoundingClientRect(),v=$('board').getBoundingClientRect();return {x:(x-r.left)*WIDTH/r.width,y:(y-r.top)*HEIGHT/r.height,inside:x>=Math.max(r.left,v.left)&&x<=Math.min(r.right,v.right)&&y>=Math.max(r.top,v.top)&&y<=Math.min(r.bottom,v.bottom)}}
 function place(id,x,y,method){
  if(!active||id===null)return false;const point=coords(x,y),p=pieces[id];
  // Center must be within the target cell plus a small snap margin; incorrect drops never change state.
  if(!point.inside||Math.abs(point.x-p.cx)>p.w*.54||Math.abs(point.y-p.cy)>p.h*.54){$('hint').textContent='Not quite. Try the matching spot.';return false}
  if(!commit(active.solve,id,active.count,method))return false;
- active.updatedAt=Date.now();selected=null;board();tray();stats();library();$('hint').textContent=active.solve.placed.length===active.count?'Every piece is in place!':'Nice fit! Pick another piece.';write(active).catch(()=>{});return true;
+ active.updatedAt=Date.now();selected=null;appendPlaced(id);tray();stats();library();$('hint').textContent=active.solve.placed.length===active.count?'Every piece is in place!':'Nice fit! Pick another piece.';write(active).catch(()=>{});return true;
 }
 function cancelDrag(){if(drag){drag.ghost?.remove();drag.b.classList.remove('dragging');try{drag.b.releasePointerCapture(drag.pointer)}catch{}drag=null}}
 function begin(e,id,b){
@@ -78,7 +108,7 @@ function begin(e,id,b){
 window.addEventListener('pointermove',e=>{
  if(!drag||e.pointerId!==drag.pointer)return;
  if(!drag.ghost&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7){
-  const p=pieces[drag.id],g=document.createElement('div');g.className='ghost';const r=$('board').getBoundingClientRect(),m=Math.min(p.w,p.h)*.30;g.style.width=(p.w+2*m)/WIDTH*r.width+'px';g.style.height=(p.h+2*m)/HEIGHT*r.height+'px';g.append(photoSVG(p,objectURL(active),box(p)));document.body.append(g);drag.ghost=g;drag.b.classList.add('dragging');
+  const p=pieces[drag.id],g=document.createElement('div');g.className='ghost';const r=$('board').querySelector('svg').getBoundingClientRect(),m=Math.min(p.w,p.h)*.30;g.style.width=(p.w+2*m)/WIDTH*r.width+'px';g.style.height=(p.h+2*m)/HEIGHT*r.height+'px';g.append(photoSVG(p,objectURL(active),box(p)));document.body.append(g);drag.ghost=g;drag.b.classList.add('dragging');
  }
  if(drag.ghost){drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';}
 });
